@@ -52,8 +52,10 @@ assert.ok(made.signature, made.error)
 // two signed orders on a stand-in Edgenet board
 const dest = (await generateKeyPairSigner()).address
 const now = BigInt(Math.floor(Date.now() / 1000))
+// order #1 is the bigger one, so it is listed first even though it has to wait for #0
+const amounts = [SOL / 5n, SOL / 2n]
 const orders = [0n, 1n].map(number => {
-  const order = encodeOrder({ network: NETWORK.devnet, program, vault, number, expires: now + 3600n, destination: dest, amount: SOL / 5n, fee: 50_000n })
+  const order = encodeOrder({ network: NETWORK.devnet, program, vault, number, expires: now + 3600n, destination: dest, amount: amounts[Number(number)], fee: 50_000n })
   return { order, signature: signOrder(order, key.secretKey) }
 })
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'content-type': 'application/json' }
@@ -113,8 +115,8 @@ await page.waitForSelector('.card')
 await page.screenshot({ path: join(shots, 'openrelay-page-before.png'), fullPage: true })
 const cards = await page.locator('.card').allInnerTexts()
 console.log('cards:', cards.map(c => c.split('\n')[0] + ' | ' + c.split('\n')[1]))
-assert.match(cards[0], /Ready/)
-assert.match(cards[1], /Waiting for an earlier order/)
+assert.match(cards[0], /Send 0\.5 SOL\nWaiting for an earlier order/, 'biggest first')
+assert.match(cards[1], /Send 0\.2 SOL\nReady/)
 
 await page.getByText('Connect Test Wallet').click()
 const before = await bal(executor.address)
@@ -131,7 +133,9 @@ await wait(5000)
 await page.waitForFunction(() => document.querySelectorAll('.tag.ready').length === 1)
 const after = await page.locator('.card').allInnerTexts()
 console.log('after reload:', after.map(c => c.split('\n')[0] + ' | ' + c.split('\n')[1]))
-assert.match(after[0], /Ready/, 'order #1 is now its turn')
+assert.match(after[0], /Send 0\.5 SOL\nReady/, 'order #1 is now its turn')
+assert.match(after[1], /Send 0\.2 SOL\nExecuted/, 'executed orders stay, marked Executed')
+assert.equal(await page.locator('h3', { hasText: 'Executed' }).count(), 1)
 assert.deepEqual(errors, [])
 await page.screenshot({ path: join(shots, 'openrelay-page-next.png'), fullPage: true })
 console.log('\npage end-to-end checks passed; screenshots in', shots)

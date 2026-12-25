@@ -77,35 +77,42 @@ async function load() {
     const state = {}
     for (let i = 0; i < vaults.length; i += 100) {
       const { value } = await rpc().getMultipleAccounts(vaults.slice(i, i + 100).map(address), { encoding: 'base64' }).send()
-      value.forEach((a, k) => state[vaults[i + k]] = vaultState(a ? Uint8Array.from(atob(a.data[0]), ch => ch.charCodeAt(0)) : null))
+      value.forEach((a, k) => state[vaults[i + k]] = { ...vaultState(a ? Uint8Array.from(atob(a.data[0]), ch => ch.charCodeAt(0)) : null), lamports: BigInt(a?.lamports ?? 0) })
     }
     const now = BigInt(Math.floor(Date.now() / 1000))
     orders = mine.map(m => {
       const v = state[m.o.vault]
       const status = v.state !== 'open' ? (v.state === 'closed' && v.next > m.o.number ? 'done' : 'no vault')
         : v.next > m.o.number ? 'done' : m.o.expires < now ? 'expired' : v.next < m.o.number ? 'waiting' : 'ready'
-      return { ...m, status }
+      // a close order sends everything the vault holds, so it counts as that much
+      const size = m.o.kind === KIND.closeVault ? v.lamports : m.o.amount
+      return { ...m, status, size }
     })
     render()
   } catch (e) { $('#list').innerHTML = `<p class="bad">Could not read the board: ${esc(e.message)}</p>` }
 }
 
+const LABEL = { ready: 'Ready', waiting: 'Waiting for an earlier order', done: 'Executed', expired: 'Expired', 'no vault': 'Vault not found' }
+const PENDING = new Set(['ready', 'waiting'])
+const bySize = (a, b) => (b.size > a.size ? 1 : b.size < a.size ? -1 : 0)
+
 function render() {
-  // ready first, then waiting; within a vault, lowest order number first
-  const rank = { ready: 0, waiting: 1 }
-  const open = orders.filter(o => o.status in rank).sort((a, b) => rank[a.status] - rank[b.status] || (a.o.number < b.o.number ? -1 : 1))
-  const rest = orders.filter(o => !open.includes(o)).slice(0, 20)
+  // not executed yet first, biggest first; then executed; then expired or without a vault
+  const pending = orders.filter(o => PENDING.has(o.status)).sort(bySize)
+  const executed = orders.filter(o => o.status === 'done').sort(bySize).slice(0, 50)
+  const other = orders.filter(o => !PENDING.has(o.status) && o.status !== 'done').sort(bySize).slice(0, 20)
   $('#count').textContent = `${orders.filter(o => o.status === 'ready').length} ready to execute`
   if (!orders.length) { $('#list').innerHTML = cfg().program ? '<p class="muted">No orders on the board right now.</p>' : ''; return }
   const row = m => {
-    const o = m.o, what = o.kind === KIND.closeVault ? 'Close vault, send everything' : `Send ${sol(o.amount)} SOL`
-    const label = { ready: 'Ready', waiting: 'Waiting for an earlier order', done: 'Done', expired: 'Expired', 'no vault': 'Vault not found' }[m.status]
+    const o = m.o, what = o.kind === KIND.closeVault ? `Close vault, send everything (${sol(m.size)} SOL)` : `Send ${sol(o.amount)} SOL`
     const btn = m.status === 'ready' ? `<button class="go exec" data-id="${o.vault}:${o.number}" ${account && !busy ? '' : 'disabled'}>${account ? `Execute, earn ${sol(o.fee)} SOL` : 'Connect a wallet to execute'}</button>` : ''
-    return `<div class="card ${m.status}"><div class="top"><b>${what}</b><span class="tag ${m.status}">${label}</span></div>
-      <div class="facts"><span>to <a href="${link('address', o.destination)}" target="_blank" rel="noopener">${short(o.destination)}</a></span><span>vault <a href="${link('address', o.vault)}" target="_blank" rel="noopener">${short(o.vault)}</a></span><span>order #${o.number}</span><span>fee ${sol(o.fee)} SOL</span><span>${until(o.expires)}</span></div>
+    return `<div class="card ${m.status}"><div class="top"><b>${what}</b><span class="tag ${m.status}">${LABEL[m.status]}</span></div>
+      <div class="facts"><span>to <a href="${link('address', o.destination)}" target="_blank" rel="noopener">${short(o.destination)}</a></span><span>vault <a href="${link('address', o.vault)}" target="_blank" rel="noopener">${short(o.vault)}</a></span><span>order #${o.number}</span><span>fee ${sol(o.fee)} SOL</span><span>${m.status === 'done' ? 'executed' : until(o.expires)}</span></div>
       <div class="act">${btn}<span class="res" id="r-${o.vault}-${o.number}"></span></div></div>`
   }
-  $('#list').innerHTML = open.map(row).join('') + (rest.length ? `<h3>Recent</h3>${rest.map(row).join('')}` : '')
+  $('#list').innerHTML = (pending.length ? pending.map(row).join('') : '<p class="muted">Nothing waiting to be executed right now.</p>')
+    + (executed.length ? `<h3>Executed</h3>${executed.map(row).join('')}` : '')
+    + (other.length ? `<h3>Expired</h3>${other.map(row).join('')}` : '')
   document.querySelectorAll('.exec').forEach(b => b.onclick = () => execute(orders.find(m => `${m.o.vault}:${m.o.number}` === b.dataset.id), b))
 }
 
