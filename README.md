@@ -71,6 +71,10 @@ RPC_URL=<rpc> PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair
 
 It answers `GET /health`, `GET /vault/<public key>`, `POST /vault` and `POST /order` (see the top of `relayer/relayer.mjs`). It makes a vault only once its address already holds the rent, so a relayer only ever pays transaction fees, and every order pays the relayer the fee written in it.
 
+## $BBLX
+
+The Brainblox token on pump.fun: [`FTm1bfhjFwbecFL5EeFXb5hU6Rj6jnV72szmAMWFpump`](https://pump.fun/coin/FTm1bfhjFwbecFL5EeFXb5hU6Rj6jnV72szmAMWFpump). This is the only contract address. The open relay program does not use it: vaults hold SOL, and fees are paid in SOL.
+
 ## Licence
 
 Apache-2.0
