@@ -86,7 +86,7 @@ async function load() {
         : v.next > m.o.number ? 'done' : m.o.expires < now ? 'expired' : v.next < m.o.number ? 'waiting' : 'ready'
       // a close order sends everything the vault holds, so it counts as that much
       const size = m.o.kind === KIND.closeVault ? v.lamports : m.o.amount
-      return { ...m, status, size }
+      return { ...m, status, size, big: v.lamports > 1_100_000_000n }
     })
     render()
   } catch (e) { $('#list').innerHTML = `<p class="bad">Could not read the board: ${esc(e.message)}</p>` }
@@ -108,6 +108,7 @@ function render() {
     const btn = m.status === 'ready' ? `<button class="go exec" data-id="${o.vault}:${o.number}" ${account && !busy ? '' : 'disabled'}>${account ? `Execute, earn ${sol(o.fee)} SOL` : 'Connect a wallet to execute'}</button>` : ''
     return `<div class="card ${m.status}"><div class="top"><b>${what}</b><span class="tag ${m.status}">${LABEL[m.status]}</span></div>
       <div class="facts"><span>to <a href="${link('address', o.destination)}" target="_blank" rel="noopener">${short(o.destination)}</a></span><span>vault <a href="${link('address', o.vault)}" target="_blank" rel="noopener">${short(o.vault)}</a></span><span>order #${o.number}</span><span>fee ${sol(o.fee)} SOL</span><span>${m.status === 'done' ? 'executed' : until(o.expires)}</span></div>
+      ${m.big && PENDING.has(m.status) ? '<p class="big">This vault holds more than 1 SOL. The program is not audited yet: its owner should keep at most 1 SOL in it.</p>' : ''}
       <div class="act">${btn}<span class="res" id="r-${o.vault}-${o.number}"></span></div></div>`
   }
   $('#list').innerHTML = (pending.length ? pending.map(row).join('') : '<p class="muted">Nothing waiting to be executed right now.</p>')

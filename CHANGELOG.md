@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+- Not audited, so keep at most 1 SOL in a vault: said at the top of the README, in SECURITY.md and on the open relay page, and a yellow note on any order whose vault holds more than 1 SOL.
 - Limit for now: an order takes at most 1 SOL out of a vault, amount and relayer fee together; a close takes at most 1 SOL plus the vault's rent. The program refuses more (error 17, TooBig), and the relayer and the page say why. Devnet program upgraded.
 - Deployed on devnet: [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet). IDL and security.txt published with the Program Metadata program. The open relay page points at it.
 - Live run on devnet and Edgenet (`tests/live-devnet.mjs`): a vault made through the relayer from SOL sent to its address, orders sent by the official relayer, an order posted on the real Edgenet board with the player's own ML-DSA key, read back, and executed from the open relay page with a test wallet ([transaction](https://explorer.solana.com/tx/4ZJe1UTuQ3bVgd9J7insQ3A8zKjtsSdxTo4oAbjNtbD8pGFmNj4Q7Unxyisf6cfNvEMRjDbr2Vc98t24TeCSs2sN?cluster=devnet)).

@@ -2,7 +2,7 @@
 
 Post-quantum vaults on Solana. You sign orders offline with an ML-DSA-44 key, any relayer brings them on chain, and the Brainblox program checks the signature before any SOL moves.
 
-Work in progress, not audited. See [SECURITY.md](SECURITY.md).
+Work in progress, **not audited**. Keep at most 1 SOL in a vault for now. See [SECURITY.md](SECURITY.md).
 
 **Live on devnet:** program [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), with its IDL and security.txt published on chain. Open relay page: [anontzi.github.io/brainblox-openrelay](https://anontzi.github.io/brainblox-openrelay/).
 

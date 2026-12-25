@@ -1,6 +1,6 @@
 # Security
 
-This program has **not been audited.** It is written to go to Solana mainnet without an audit, so treat any vault as experimental and keep only what you can afford to lose in it. For now the program also lets one order take at most 1 SOL.
+This program has **not been audited.** It is written to go to Solana mainnet without an audit, so treat any vault as experimental: **keep at most 1 SOL in a vault**, and only what you can afford to lose. The per-order limit does not stop anyone from sending more SOL to a vault, and a bug could get around it, so the advice matters on its own. For now the program also lets one order take at most 1 SOL.
 
 What the tests cover is in `tests/openrelay.test.mjs`: changed amount, destination or fee, a destination account that is not the one signed, replays, expired orders, orders for another vault, program or network, signatures from another key, an unknown order kind, taking more than the vault holds or its rent, replacing a vault's key, SOL sent before the vault existed, closing a vault, the 1 SOL limit per order and per close, a close order with an amount, turning a send into a close, and old orders after a vault is closed and opened again.
 
