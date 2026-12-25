@@ -12,7 +12,7 @@ import { newKey, vaultFor, encodeOrder, signOrder, createVaultIxs, executeIx, ne
 
 const SO = new URL('../program/target/deploy/brainblox_openrelay.so', import.meta.url).pathname
 const SOL = 1_000_000_000n
-const ERR = { WrongVaultAddress: 3, VaultExists: 4, NotAVault: 5, WrongDomain: 6, WrongNetwork: 7, WrongProgram: 8, WrongVault: 9, UnknownKind: 10, WrongDestination: 11, WrongOrderNumber: 12, Expired: 13, BadSignature: 14, NotEnoughFunds: 15 }
+const ERR = { WrongVaultAddress: 3, VaultExists: 4, NotAVault: 5, WrongDomain: 6, WrongNetwork: 7, WrongProgram: 8, WrongVault: 9, UnknownKind: 10, WrongDestination: 11, WrongOrderNumber: 12, Expired: 13, BadSignature: 14, NotEnoughFunds: 15, BadOrder: 16 }
 
 let svm, program, payer, relayer, owner, vault, bump, cu = []
 
@@ -188,6 +188,53 @@ test('SOL sent to a vault address before the vault exists is kept', async () => 
   const o = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 2n, fee: 0n })
   assert.ok((await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: o, signature: signOrder(o, key.secretKey) })])).ok)
   assert.equal(balance(dest), SOL / 2n)
+})
+
+test('a close order sends everything to the destination, rent included, and pays the relayer', async () => {
+  const key = newKey(new Uint8Array(32).fill(21))
+  const v = await newVault(key, SOL)
+  const held = balance(v.vault)
+  const dest = (await generateKeyPairSigner()).address
+  const sendOne = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 100n, fee: 0n })
+  const sendSig = signOrder(sendOne, key.secretKey)
+  assert.ok((await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: sendOne, signature: sendSig })])).ok)
+
+  const fee = 1_000_000n
+  const close = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 1n, expires: now() + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee })
+  const r = await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: close, signature: signOrder(close, key.secretKey) })])
+  assert.ok(r.ok, r.logs)
+  const keep = svm.minimumBalanceForRentExemption(16n)
+  assert.equal(balance(v.vault), keep, 'only the rent of a 16-byte record stays')
+  assert.equal(balance(dest), held - fee - keep, 'the earlier send plus everything left')
+  assert.equal(svm.getAccount(v.vault).data.length, 16)
+  assert.equal(nextOrderNumber(svm.getAccount(v.vault).data), 2n)
+
+  // a closed vault takes no orders
+  const late = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 2n, expires: now() + 600n, destination: dest, amount: SOL / 100n, fee: 0n })
+  assert.equal((await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: late, signature: signOrder(late, key.secretKey) })])).code, ERR.NotAVault)
+
+  // opened again with the same key: order numbers carry on, so old orders stay dead
+  assert.ok((await send(payer, createVaultIxs({ program, payer, vault: v.vault, bump: v.bump, publicKey: key.publicKey }))).ok)
+  svm.airdrop(v.vault, lamports(SOL))
+  assert.equal(nextOrderNumber(svm.getAccount(v.vault).data), 2n)
+  assert.equal((await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: sendOne, signature: sendSig })])).code, ERR.WrongOrderNumber, 'an order from before the close cannot run')
+  assert.ok((await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: late, signature: signOrder(late, key.secretKey) })])).ok)
+})
+
+test('a close order with an amount is refused', async () => {
+  const dest = (await generateKeyPairSigner()).address
+  const o = order({ destination: dest, number: 2n, kind: KIND.closeVault, amount: 1n })
+  const r = await send(relayer, [executeIx({ program, relayer, vault, destination: dest, order: o, signature: signOrder(o, owner.secretKey) })])
+  assert.equal(r.code, ERR.BadOrder)
+})
+
+test('a relayer cannot turn a send order into a close order', async () => {
+  const dest = (await generateKeyPairSigner()).address
+  const o = order({ destination: dest, number: 2n, amount: 0n })
+  const sig = signOrder(o, owner.secretKey)
+  const changed = order({ destination: dest, number: 2n, amount: 0n, kind: KIND.closeVault })
+  const r = await send(relayer, [executeIx({ program, relayer, vault, destination: dest, order: changed, signature: sig })])
+  assert.equal(r.code, ERR.BadSignature)
 })
 
 test('compute used by one order', () => {

@@ -21,6 +21,8 @@
 //!   vault's next order number; it has not expired; the destination account is the one in the order;
 //!   and the signature verifies with the vault's key. Then it moves the amount to the destination and
 //!   the fee to the relayer, and the vault's next order number goes up by one, so it can never run again.
+//!   A close order (kind 2) sends everything to the destination instead and leaves a 16-byte record
+//!   with the next order number; opening the vault again with the same key carries that number on.
 #![no_std]
 
 use pinocchio::{
@@ -50,8 +52,15 @@ pub const NETWORK: u8 = 2;
 pub const NETWORK: u8 = 1;
 
 pub const ORDER_LEN: usize = 158;
-/// The only order kind so far: send SOL from the vault to the destination.
+/// Order kind 1: send `amount` SOL from the vault to the destination.
 pub const KIND_SEND_SOL: u8 = 1;
+/// Order kind 2: close the vault. Everything it holds, its rent included, goes to the destination
+/// (minus the relayer fee). A 16-byte record stays behind with the next order number, so orders signed
+/// before the close can never run again, even if the same key opens the vault again later.
+pub const KIND_CLOSE: u8 = 2;
+/// What a closed vault keeps: byte 0 = 2 (closed), bytes 8..16 = next order number.
+pub const CLOSED_LEN: usize = 16;
+const CLOSED: u8 = 2;
 
 const PREPARED: usize = PreparedVerifyingKey::<false>::BYTE_LEN;
 /// Vault data: prepared key | state (1 = ready) | bump | 6 spare bytes | next order number (u64 LE).
@@ -77,6 +86,7 @@ enum Fail {
     Expired,
     BadSignature,
     NotEnoughFunds,
+    BadOrder,
 }
 impl From<Fail> for ProgramError {
     fn from(f: Fail) -> Self {
@@ -149,12 +159,14 @@ fn lock_vault(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pro
     if bytes[STATE] == 1 {
         return Err(Fail::VaultExists.into());
     }
+    // A vault opened again after a close carries on its order numbers.
+    let next = if bytes[0] == CLOSED { u64_at(&bytes, 8) } else { 0 };
     let key = VerifyingKey::<false>::ref_from_bytes(public_key).map_err(|_| Fail::BadInstruction)?;
     let prepared = PreparedVerifyingKey::<false>::mut_from_bytes(&mut bytes[..PREPARED]).map_err(|_| Fail::NotAVault)?;
     key.prepare_into(prepared);
     bytes[STATE] = 1;
     bytes[BUMP] = data[0];
-    bytes[NEXT..NEXT + 8].copy_from_slice(&0u64.to_le_bytes());
+    bytes[NEXT..NEXT + 8].copy_from_slice(&next.to_le_bytes());
     sol_log("openrelay | vault ready, ML-DSA-44 key locked");
     Ok(())
 }
@@ -193,7 +205,8 @@ fn execute(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
     }
     let number = u64_at(order, 85);
     let expires = i64::from_le_bytes(order[93..101].try_into().unwrap());
-    if order[101] != KIND_SEND_SOL {
+    let kind = order[101];
+    if kind != KIND_SEND_SOL && kind != KIND_CLOSE {
         return Err(Fail::UnknownKind.into());
     }
     if &order[102..134] != destination.key().as_ref() {
@@ -201,6 +214,9 @@ fn execute(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
     }
     let amount = u64_at(order, 134);
     let fee = u64_at(order, 142);
+    if kind == KIND_CLOSE && amount != 0 {
+        return Err(Fail::BadOrder.into());
+    }
 
     if !vault.is_owned_by(program_id) || vault.data_len() != VAULT_LEN {
         return Err(Fail::NotAVault.into());
@@ -221,6 +237,25 @@ fn execute(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
         prepared.verify(order, signature).map_err(|_| Fail::BadSignature)?;
         // Used up: the same order can never run again.
         bytes[NEXT..NEXT + 8].copy_from_slice(&(number + 1).to_le_bytes());
+        if kind == KIND_CLOSE {
+            bytes[0] = CLOSED;
+            bytes[1..8].fill(0);
+            bytes[8..16].copy_from_slice(&(number + 1).to_le_bytes());
+        }
+    }
+
+    if kind == KIND_CLOSE {
+        vault.resize(CLOSED_LEN)?;
+        let keep = Rent::get()?.minimum_balance(CLOSED_LEN);
+        let out = vault.lamports().saturating_sub(keep);
+        if out < fee {
+            return Err(Fail::NotEnoughFunds.into());
+        }
+        *vault.try_borrow_mut_lamports()? -= out;
+        *destination.try_borrow_mut_lamports()? += out - fee;
+        *relayer.try_borrow_mut_lamports()? += fee;
+        sol_log("openrelay | vault closed, everything sent");
+        return Ok(());
     }
 
     let total = amount.checked_add(fee).ok_or(Fail::NotEnoughFunds)?;

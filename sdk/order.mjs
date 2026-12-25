@@ -7,7 +7,7 @@ import { getAddressEncoder, getProgramDerivedAddress, AccountRole, address } fro
 export const DOMAIN = new TextEncoder().encode('brainblox-openrelay')
 export const VERSION = 1
 export const NETWORK = { devnet: 1, mainnet: 2 }
-export const KIND = { sendSol: 1 }
+export const KIND = { sendSol: 1, closeVault: 2 }
 export const ORDER_LEN = 158
 export const SIGNATURE_LEN = 2420
 export const PUBLIC_KEY_LEN = 1312
@@ -95,7 +95,7 @@ export function executeIx({ program, relayer, vault, destination, order, signatu
   }
 }
 
-/** Read a vault account's next order number (the last 8 bytes). */
+/** Read a vault's next order number: the last 8 bytes, for an open vault and for a closed one (16 bytes). */
 export function nextOrderNumber(vaultData) {
   const d = vaultData instanceof Uint8Array ? vaultData : new Uint8Array(vaultData)
   return new DataView(d.buffer, d.byteOffset).getBigUint64(d.length - 8, true)

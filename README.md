@@ -6,9 +6,9 @@ Work in progress, not audited. See [SECURITY.md](SECURITY.md).
 
 ## How it works
 
-1. **Make a vault once.** The vault is an account owned by the program, at the address `["vault", sha256(your ML-DSA-44 public key)]`. Your public key is locked into it and can never change.
+1. **Make a vault once.** The vault is an account owned by the program, at the address `["vault", sha256(your ML-DSA-44 public key)]`. Your public key is locked into it and can never change. Its rent deposit is about 0.053 SOL at today's rate; you get it back when you close the vault. Anyone can pay it, and if you send SOL to the address first, the vault is paid from that.
 2. **Fund it once,** from any wallet or straight from an exchange. SOL sent to the address before the vault exists is kept.
-3. **Sign orders offline.** An order says how much to send, where, the relayer's fee, its order number and when it expires ([ORDER.md](ORDER.md)).
+3. **Sign orders offline.** An order says how much to send, where, the relayer's fee, its order number and when it expires ([ORDER.md](ORDER.md)). A close order takes everything out, the vault's rent included.
 4. **Any relayer sends it.** The relayer pays Solana's Ed25519 transaction fee and gets the fee written in the order. Solana's native ML-DSA (SIMD-0759) is expected on mainnet in Feb 2027; until then this is how an ML-DSA key moves funds.
 
 The program refuses an order that was changed, used before, expired, made for another vault, program or network, or signed by any key other than the vault's. A relayer can only choose not to send it, and anyone else can.
@@ -26,7 +26,7 @@ The program refuses an order that was changed, used before, expired, made for an
 
 | | |
 |---|---|
-| Program: vaults, order numbers, expiry, send SOL, relayer fee | done, tested locally |
+| Program: vaults, order numbers, expiry, send SOL, close the vault, relayer fee | done, tested locally |
 | One order with its ML-DSA-44 check | about 275,000 compute units |
 | Devnet deploy and a relayer anyone can run | next |
 | Signing orders from the game's bunker | after that |

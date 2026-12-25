@@ -13,11 +13,17 @@ All numbers are little-endian.
 | 53–84 | vault address | must be the vault account in the instruction |
 | 85–92 | order number, u64 | must be the vault's next order number; it goes up by one when the order runs |
 | 93–100 | expires, i64 unix seconds | the order is refused after this time |
-| 101 | kind: `1` send SOL | unknown kinds are refused |
+| 101 | kind: `1` send SOL, `2` close the vault | unknown kinds are refused |
 | 102–133 | destination address | must be the destination account in the instruction |
-| 134–141 | amount, u64 lamports | sent to the destination |
+| 134–141 | amount, u64 lamports | sent to the destination; must be `0` for a close |
 | 142–149 | relayer fee, u64 lamports | paid to the relayer that brings the order |
 | 150–157 | minimum received, u64 | for swap orders later; signed, but not used by kind `1` |
+
+## Closing a vault
+
+A close order (kind `2`) sends everything the vault holds, its rent included, to the destination, minus the relayer fee. A 16-byte record stays at the vault address: byte 0 is `2` (closed) and bytes 8–15 hold the next order number. It keeps a tiny rent of its own (about 0.0004 SOL at today's rate).
+
+That record is why closing is safe: if the same key opens the vault again later, the order numbers carry on from where they stopped, so no order signed before the close can ever run.
 
 ## Why each field is there
 
@@ -31,6 +37,10 @@ All numbers are little-endian.
 A relayer can choose not to send an order. Anyone else can send the same signed order instead, and the fee goes to whoever sends it.
 
 A relayer cannot change any field, use the order twice, use it on another vault, or sign its own orders for your vault: the program only accepts the key locked in the vault when it was made.
+
+## Sending to a new address
+
+Solana refuses to leave a brand-new account holding less than its rent minimum (about 0.00033 SOL today). An order that sends less than that to an address that holds nothing yet fails, and its number is not used up.
 
 ## Instruction data
 
