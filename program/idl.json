@@ -1,0 +1,488 @@
+{
+  "kind": "rootNode",
+  "standard": "codama",
+  "version": "1.9.2",
+  "program": {
+    "kind": "programNode",
+    "name": "brainbloxOpenrelay",
+    "publicKey": "eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm",
+    "version": "0.1.0",
+    "docs": [
+      "Brainblox open relay: post-quantum vaults. Orders are signed offline with ML-DSA-44 (FIPS 204), any relayer brings them on chain, and this program checks the signature before any SOL moves. github.com/anontzi/brainblox-openrelay"
+    ],
+    "instructions": [
+      {
+        "kind": "instructionNode",
+        "name": "growVault",
+        "docs": [
+          "Makes or grows the vault account by up to 10,240 bytes. Three in one transaction make a vault."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "payer",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "docs": [
+              "Pays for the account; anyone can."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Payer"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "vault",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "docs": [
+              "The vault: PDA [\"vault\", sha256(ML-DSA-44 public key)]."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Vault"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "systemProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "docs": [
+              "System program."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "System program"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 2
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "bump",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Bump",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "publicKeyHash",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "sha256 of the ML-DSA-44 public key"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ],
+        "display": {
+          "kind": "instructionDisplayNode",
+          "intent": "Make Brainblox vault",
+          "interpolatedIntent": "Make room for Brainblox vault ${accounts.vault}"
+        }
+      },
+      {
+        "kind": "instructionNode",
+        "name": "lockVault",
+        "docs": [
+          "Locks the ML-DSA-44 public key into the vault, once. Only the key whose sha256 made the address fits."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "payer",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "docs": [
+              "Pays for the account; anyone can."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Payer"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "vault",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "docs": [
+              "The vault: PDA [\"vault\", sha256(ML-DSA-44 public key)]."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Vault"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 0
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "bump",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Bump",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "publicKey",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 1312,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "ML-DSA-44 public key",
+              "skip": "always"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ],
+        "display": {
+          "kind": "instructionDisplayNode",
+          "intent": "Lock ML-DSA-44 key in vault",
+          "interpolatedIntent": "Lock a post-quantum ML-DSA-44 key into Brainblox vault ${accounts.vault}"
+        }
+      },
+      {
+        "kind": "instructionNode",
+        "name": "execute",
+        "docs": [
+          "Carries out an order signed with the vault's ML-DSA-44 key: send SOL (kind 1) or close the vault (kind 2). The fee goes to the relayer."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "relayer",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "docs": [
+              "Brings the order on chain, pays the Solana fee and gets the order's fee."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Relayer"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "vault",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "docs": [
+              "The vault: PDA [\"vault\", sha256(ML-DSA-44 public key)]."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Vault"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "destination",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "docs": [
+              "Where the SOL goes, as signed in the order."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Destination"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 1
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "domain",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 19,
+              "type": {
+                "kind": "stringTypeNode",
+                "encoding": "utf8"
+              }
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Domain",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "version",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Order version",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "network",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Network (1 devnet, 2 mainnet)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "program",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Program",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "orderVault",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Vault in the order",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "number",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Order number"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "expires",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "i64",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Expires (unix seconds)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "kind",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Kind (1 send SOL, 2 close vault)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "orderDestination",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Destination in the order",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "amount",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Amount (lamports)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "fee",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Relayer fee (lamports)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "minOut",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Minimum received",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "signature",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 2420,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "ML-DSA-44 signature",
+              "skip": "always"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ],
+        "display": {
+          "kind": "instructionDisplayNode",
+          "intent": "Run ML-DSA-44 signed order",
+          "interpolatedIntent": "Order ${data.number} from vault ${accounts.vault} to ${accounts.destination}, signed with ML-DSA-44 and checked on chain"
+        }
+      }
+    ]
+  }
+}

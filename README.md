@@ -4,6 +4,8 @@ Post-quantum vaults on Solana. You sign orders offline with an ML-DSA-44 key, an
 
 Work in progress, not audited. See [SECURITY.md](SECURITY.md).
 
+**Live on devnet:** program [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), with its IDL and security.txt published on chain. Open relay page: [anontzi.github.io/brainblox-openrelay](https://anontzi.github.io/brainblox-openrelay/).
+
 ## How it works
 
 1. **Make a vault once.** The vault is an account owned by the program, at the address `["vault", sha256(your ML-DSA-44 public key)]`. Your public key is locked into it and can never change. Its rent deposit is about 0.053 SOL at today's rate; you get it back when you close the vault. Anyone can pay it, and if you send SOL to the address first, the vault is paid from that.
@@ -37,7 +39,8 @@ The program refuses an order that was changed, used before, expired, made for an
 | Relayer | done, tested end to end on a local validator |
 | Open relay board and page | done; the page tested end to end in a browser with a test wallet on a local validator |
 | Explorer metadata (IDL, security.txt) and verified build steps | ready, see DEPLOY.md |
-| Devnet deploy | next |
+| Devnet deploy | done: [`eyr2uY8w…`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), IDL and security.txt published |
+| Live run on devnet and Edgenet | done: a vault made through the relayer, orders sent by the relayer, an order posted on the real Edgenet board and executed from the page ([example](https://explorer.solana.com/tx/4ZJe1UTuQ3bVgd9J7insQ3A8zKjtsSdxTo4oAbjNtbD8pGFmNj4Q7Unxyisf6cfNvEMRjDbr2Vc98t24TeCSs2sN?cluster=devnet)) |
 | Signing orders from the game's bunker | after that |
 | Mainnet | after devnet |
 | Tokens and swaps (with "minimum received") | later |
@@ -56,7 +59,7 @@ npm run build:web && npm run e2e:page   # the open relay page in a browser (need
 
 ## The open relay board
 
-A signed order is posted as a memo on Solana Edgenet: `brainblox openrelay | ` followed by base64 of the order and its signature, in a native ML-DSA transaction (SIMD-0759) signed with the player's own key, listing the board account `sha256("brainblox open relay board v1")`. A post is about 7.4 KB, under Edgenet's 8,192-byte limit. `sdk/board.mjs` posts and reads it.
+A signed order is posted as a memo on Solana Edgenet: `brainblox openrelay | ` followed by base64 of the order and its signature, in a native ML-DSA transaction (SIMD-0759) signed with the player's own key, listing the board account `sha256("brainblox open relay board v1")`. A post is about 7.4 KB, under Edgenet's 8,192-byte limit, and uses about 1.2 million compute units (the memo program checks every byte), so it asks for the full 1.4 million. `sdk/board.mjs` posts and reads it.
 
 The board is public: anyone sees an order before it runs. That is what lets anyone execute it; it is not private. Edgenet can be reset, and orders still waiting then have to be posted again; each order has an expiry anyway.
 

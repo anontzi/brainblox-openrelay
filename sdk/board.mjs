@@ -4,6 +4,7 @@
 // Works in the browser and in Node.
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import { sha256 } from '@noble/hashes/sha2.js'
+import { ed25519 } from '@noble/curves/ed25519.js'
 import { ORDER_LEN, SIGNATURE_LEN } from './order.mjs'
 
 export const EDGENET = 'https://edgenet.solana.com'
@@ -30,6 +31,21 @@ const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
 const cat = (...parts) => { const n = parts.reduce((a, p) => a + p.length, 0), o = new Uint8Array(n); let i = 0; for (const p of parts) { o.set(p, i); i += p.length } return o }
 const u32 = n => new Uint8Array(new Uint32Array([n]).buffer)
 const u16 = n => new Uint8Array(new Uint16Array([n]).buffer)
+
+const onCurve = a => { try { ed25519.Point.fromBytes(a); return true } catch { return false } }
+
+/**
+ * An Edgenet key from a 32-byte seed, in the same shape as the game's (edgenet.js keyFromSeed): the ML-DSA-44
+ * keys, plus the player's typed-signer address on Edgenet (SIMD-0759) and its bump. The same seed (the game's
+ * 24 words) gives the same key, so the vault key and the board key are one.
+ */
+export function edgenetKey(seed) {
+  const keys = ml_dsa44.keygen(seed), kh = sha256(keys.publicKey), te = new TextEncoder()
+  for (let bump = 255; bump >= 0; bump--) {
+    const addr = sha256(cat(te.encode('typed-signer'), new Uint8Array([1]), kh, new Uint8Array([bump]), new Uint8Array(32), te.encode('ProgramDerivedAddress')))
+    if (!onCurve(addr)) return { seed, keys, addr, bump, address: b58(addr) }
+  }
+}
 
 /** The memo text for a signed order: the prefix, then base64 of order | signature (3,438 characters). */
 export const boardMemo = (order, signature) => PREFIX + toB64(cat(order, signature))
@@ -61,7 +77,7 @@ export async function postToBoard(key, order, signature, url = EDGENET) {
   const { value } = await rpc('getLatestBlockhash', [{ commitment: 'confirmed' }], url)
   const memo = new TextEncoder().encode(boardMemo(order, signature)), transfer = cat(u32(2), new Uint8Array(8))
   const msg = cat(new Uint8Array([130, 1, 0, 3]), u32(0b1100), unb58(value.blockhash), new Uint8Array([2, 4]), key.addr, new Uint8Array(32), unb58(MEMO_PROGRAM), BOARD,
-    u32(200000), u32(1048576), new Uint8Array([1, 2]), u16(transfer.length), new Uint8Array([2, 0]), u16(memo.length), new Uint8Array([0, 0]), transfer, memo)
+    u32(1400000), u32(1048576), new Uint8Array([1, 2]), u16(transfer.length), new Uint8Array([2, 0]), u16(memo.length), new Uint8Array([0, 0]), transfer, memo)
   const sig = ml_dsa44.sign(msg, key.keys.secretKey, { context: key.addr })
   const tx = cat(msg, new Uint8Array([1, key.bump]), key.keys.publicKey, sig)
   return rpc('sendTransaction', [toB64(tx), { encoding: 'base64', skipPreflight: true }], url)

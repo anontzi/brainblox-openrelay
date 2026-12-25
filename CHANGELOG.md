@@ -2,6 +2,10 @@
 
 ## 2026-12-26
 
+- Deployed on devnet: [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet). IDL and security.txt published with the Program Metadata program. The open relay page points at it.
+- Live run on devnet and Edgenet (`tests/live-devnet.mjs`): a vault made through the relayer from SOL sent to its address, orders sent by the official relayer, an order posted on the real Edgenet board with the player's own ML-DSA key, read back, and executed from the open relay page with a test wallet ([transaction](https://explorer.solana.com/tx/4ZJe1UTuQ3bVgd9J7insQ3A8zKjtsSdxTo4oAbjNtbD8pGFmNj4Q7Unxyisf6cfNvEMRjDbr2Vc98t24TeCSs2sN?cluster=devnet)).
+- Board posts ask for 1.4 million compute units: the memo program uses about 1.2 million to check a 3.4 KB memo, and the first try at 200,000 failed.
+- `edgenetKey(seed)` in `sdk/board.mjs` gives the same Edgenet key as the game from the same seed.
 - Open relay page: orders not executed yet come first, biggest first (a close order counts as everything its vault holds). Executed orders stay listed under Executed, marked Executed; expired ones come last.
 - Open relay board: a signed order can be posted as a memo on Solana Edgenet with the player's own ML-DSA key (`sdk/board.mjs`), no server in between. About 7.4 KB per post.
 - Open relay page (`index.html`): lists the board's orders with their status (ready, waiting for an earlier order, done, expired) and executes one with any Wallet Standard wallet that signs v1 transactions; the executor pays Solana's fee and earns the order's fee. Tested end to end in a browser with a test wallet on a local validator.
