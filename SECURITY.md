@@ -1,0 +1,11 @@
+# Security
+
+This program has **not been audited.** It is written to go to Solana mainnet without an audit, so treat any vault as experimental and keep only what you can afford to lose in it.
+
+What the tests cover is in `tests/openrelay.test.mjs`: changed amount, destination or fee, a destination account that is not the one signed, replays, expired orders, orders for another vault, program or network, signatures from another key, an unknown order kind, taking more than the vault holds or its rent, replacing a vault's key, and SOL sent before the vault existed.
+
+What is not covered yet: a relayer and devnet runs, fuzzing, and formal checks of the order rules.
+
+If you find a problem, open an issue without the details and ask for a private way to send them, or reach [@brainbloxsol](https://x.com/brainbloxsol) on X.
+
+Keys: your ML-DSA-44 secret key never leaves the device that signs. The program only ever sees public keys and signatures.
