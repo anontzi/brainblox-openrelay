@@ -18,8 +18,11 @@ The program refuses an order that was changed, used before, expired, made for an
 | Path | What it is |
 |---|---|
 | `program/` | The Solana program (Rust, [Pinocchio](https://github.com/anza-xyz/pinocchio), ML-DSA-44 from [blueshift-gg/solana-ml-dsa](https://github.com/blueshift-gg/solana-ml-dsa)) |
-| `sdk/order.mjs` | Build and sign orders, make a vault, read a vault's next order number |
-| `tests/` | Every cheating attempt, run against the real program in [LiteSVM](https://github.com/LiteSVM/litesvm) |
+| `sdk/order.mjs` | Build, sign and read orders, make a vault, read a vault's state and next order number |
+| `relayer/relayer.mjs` | A relayer anyone can run: checks an order, simulates it and sends it as a v1 transaction |
+| `tests/` | Every cheating attempt against the real program in [LiteSVM](https://github.com/LiteSVM/litesvm), and an end-to-end run with the relayer on a local validator |
+| `tools/make-metadata.mjs` | Writes the explorer metadata: a Codama IDL and security.txt |
+| `DEPLOY.md` | Devnet and mainnet deploy, explorer metadata and the verified build |
 | `ORDER.md` | The order's bytes and what each one is for |
 
 ## Status
@@ -27,8 +30,10 @@ The program refuses an order that was changed, used before, expired, made for an
 | | |
 |---|---|
 | Program: vaults, order numbers, expiry, send SOL, close the vault, relayer fee | done, tested locally |
-| One order with its ML-DSA-44 check | about 275,000 compute units |
-| Devnet deploy and a relayer anyone can run | next |
+| One order with its ML-DSA-44 check | about 275,000 compute units; making a vault about 1.1 million |
+| Relayer | done, tested end to end on a local validator |
+| Explorer metadata (IDL, security.txt) and verified build steps | ready, see DEPLOY.md |
+| Devnet deploy | next |
 | Signing orders from the game's bunker | after that |
 | Mainnet | after devnet |
 | Tokens and swaps (with "minimum received") | later |
@@ -40,8 +45,17 @@ You need Rust, the Solana CLI (for `cargo build-sbf`) and Node 22.
 ```sh
 npm install
 npm run build
-npm test
+npm test        # every cheating attempt, in LiteSVM
+npm run e2e     # relayer end to end on solana-test-validator
 ```
+
+## Run a relayer
+
+```sh
+RPC_URL=<rpc> PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair.json npm run relayer
+```
+
+It answers `GET /health`, `GET /vault/<public key>`, `POST /vault` and `POST /order` (see the top of `relayer/relayer.mjs`). It makes a vault only once its address already holds the rent, so a relayer only ever pays transaction fees, and every order pays the relayer the fee written in it.
 
 ## Licence
 

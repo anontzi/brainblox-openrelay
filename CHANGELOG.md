@@ -2,6 +2,9 @@
 
 ## 2026-12-26
 
+- Relayer (`relayer/relayer.mjs`): checks an order, simulates it and sends it as a v1 transaction; makes a vault once its address holds the rent. Tested end to end on a local validator: make a vault, send SOL, a replay and a changed destination refused, close the vault.
+- Explorer metadata: `tools/make-metadata.mjs` writes a Codama IDL and security.txt for the Program Metadata program, and the program carries a security.txt in its binary.
+- `DEPLOY.md`: devnet and mainnet deploy, metadata and the verified build with `solana-verify`.
 - Close order (kind 2): sends everything, rent included, to the destination minus the relayer fee. A 16-byte record keeps the next order number, so if the same key opens the vault again, orders signed before the close stay dead.
 - Docs: vault rent (about 0.053 SOL today, refunded on close), who can pay it, and the minimum for sending to a brand-new address.
 - First version of the program: vaults locked to one ML-DSA-44 key, signed orders that send SOL, order numbers against replays, expiry, network and program checks, and a fee for the relayer.

@@ -4,7 +4,9 @@ This program has **not been audited.** It is written to go to Solana mainnet wit
 
 What the tests cover is in `tests/openrelay.test.mjs`: changed amount, destination or fee, a destination account that is not the one signed, replays, expired orders, orders for another vault, program or network, signatures from another key, an unknown order kind, taking more than the vault holds or its rent, replacing a vault's key, SOL sent before the vault existed, closing a vault, a close order with an amount, turning a send into a close, and old orders after a vault is closed and opened again.
 
-What is not covered yet: a relayer and devnet runs, fuzzing, and formal checks of the order rules.
+An end-to-end run with the relayer on a local validator covers making a vault, sending SOL, a replay, a changed destination and closing.
+
+What is not covered yet: devnet runs, fuzzing, and formal checks of the order rules.
 
 If you find a problem, open an issue without the details and ask for a private way to send them, or reach [@brainbloxsol](https://x.com/brainbloxsol) on X.
 

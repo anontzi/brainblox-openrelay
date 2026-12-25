@@ -1,0 +1,64 @@
+# Deploy, metadata and verified build
+
+Run these on your own computer, one at a time. Nothing here needs a secret in the repo: keypairs stay on your machine (`*-keypair.json` is ignored by git).
+
+## 1. Tools
+
+- Rust and the Solana CLI 4.2 or newer (`solana --version`), for `cargo build-sbf`
+- Node 22
+- For mainnet only: Docker and `solana-verify` (`cargo install solana-verify`)
+
+## 2. Keys
+
+- A **program keypair**: its address becomes the program ID. `solana-keygen new -o openrelay-program-keypair.json`
+- A **deployer wallet** with SOL to pay for the deploy. Use a separate key, not your everyday wallet.
+- A **relayer key** for the relayer, with a little SOL for transaction fees.
+
+## 3. Devnet
+
+Build for devnet (the network is built in and is part of every signed order):
+
+```sh
+npm run build
+```
+
+Deploy:
+
+```sh
+solana program deploy program/target/deploy/brainblox_openrelay.so --program-id openrelay-program-keypair.json -u devnet
+```
+
+Explorer metadata (name, logo, instructions shown in plain words, security contacts):
+
+```sh
+node tools/make-metadata.mjs <program id> devnet
+npx @solana-program/program-metadata write idl <program id> program/idl.json -u devnet
+npx @solana-program/program-metadata write security <program id> program/security.json -u devnet
+```
+
+Run a relayer:
+
+```sh
+RPC_URL=https://api.devnet.solana.com PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair.json npm run relayer
+```
+
+## 4. Mainnet, with a verified build
+
+A verified build lets anyone check that the program on chain was built from this repo at a given commit. Build it in Docker with `solana-verify`, and deploy that exact file:
+
+```sh
+solana-verify build --library-name brainblox_openrelay program -- --arch v3 --features mainnet
+solana program deploy program/target/deploy/brainblox_openrelay.so --program-id openrelay-program-keypair.json -u mainnet-beta
+node tools/make-metadata.mjs <program id> mainnet
+npx @solana-program/program-metadata write idl <program id> program/idl.json -u mainnet-beta
+npx @solana-program/program-metadata write security <program id> program/security.json -u mainnet-beta
+solana-verify verify-from-repo -u mainnet-beta --program-id <program id> https://github.com/anontzi/brainblox-openrelay --commit-hash <commit> --library-name brainblox_openrelay --mount-path program --remote -- --arch v3 --features mainnet
+```
+
+`--remote` sends the result to the public verification service, so explorers show the program as verified. The commit must be pushed first. Check the exact `solana-verify` flags with `solana-verify --help` for your version before the mainnet run.
+
+The program also carries a `security.txt` inside the binary (see `program/src/lib.rs`).
+
+## 5. Upgrade authority
+
+The deployer stays the upgrade authority until you change it. Moving it to a multisig, or making the program immutable once it is settled, means no single key can change the program later.

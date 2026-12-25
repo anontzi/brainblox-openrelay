@@ -2,7 +2,7 @@
 // The byte layout is in ORDER.md and must match program/src/lib.rs.
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import { sha256 } from '@noble/hashes/sha2.js'
-import { getAddressEncoder, getProgramDerivedAddress, AccountRole, address } from '@solana/kit'
+import { getAddressEncoder, getAddressDecoder, getProgramDerivedAddress, AccountRole, address } from '@solana/kit'
 
 export const DOMAIN = new TextEncoder().encode('brainblox-openrelay')
 export const VERSION = 1
@@ -99,4 +99,35 @@ export function executeIx({ program, relayer, vault, destination, order, signatu
 export function nextOrderNumber(vaultData) {
   const d = vaultData instanceof Uint8Array ? vaultData : new Uint8Array(vaultData)
   return new DataView(d.buffer, d.byteOffset).getBigUint64(d.length - 8, true)
+}
+
+const dec = getAddressDecoder()
+
+/** Read the fields of a 158-byte order (the opposite of encodeOrder). Does not check the signature. */
+export function decodeOrder(b) {
+  if (b.length !== ORDER_LEN) throw new Error('an order is 158 bytes')
+  const v = new DataView(b.buffer, b.byteOffset, b.length)
+  const domainOk = DOMAIN.every((x, i) => b[i] === x) && b[19] === VERSION
+  return {
+    domainOk,
+    network: b[20],
+    program: dec.decode(b.subarray(21, 53)),
+    vault: dec.decode(b.subarray(53, 85)),
+    number: v.getBigUint64(85, true),
+    expires: v.getBigInt64(93, true),
+    kind: b[101],
+    destination: dec.decode(b.subarray(102, 134)),
+    amount: v.getBigUint64(134, true),
+    fee: v.getBigUint64(142, true),
+    minOut: v.getBigUint64(150, true),
+  }
+}
+
+/** The vault's state from its account data: open (with its next order number), closed, or still being made. */
+export function vaultState(data) {
+  if (!data || !data.length) return { state: 'none' }
+  const d = data instanceof Uint8Array ? data : new Uint8Array(data)
+  if (d.length === VAULT_LEN && d[VAULT_LEN - 16] === 1) return { state: 'open', next: nextOrderNumber(d) }
+  if (d.length === 16 && d[0] === 2) return { state: 'closed', next: nextOrderNumber(d) }
+  return { state: 'partial' }
 }

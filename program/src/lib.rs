@@ -39,6 +39,17 @@ use pinocchio_system::instructions::{Allocate, Assign, CreateAccount, Transfer};
 use solana_ml_dsa::ml_dsa_44::{PreparedVerifyingKey, Signature, VerifyingKey, PUBLIC_KEY_LEN, SIGNATURE_LEN};
 
 program_entrypoint!(process, 4);
+
+// Read by explorers and by `solana-verify`; the same facts are published with the Program Metadata program.
+solana_security_txt::security_txt! {
+    name: "Brainblox open relay",
+    project_url: "https://brainblox.world",
+    contacts: "link:https://github.com/anontzi/brainblox-openrelay/issues,twitter:@brainbloxsol",
+    policy: "https://github.com/anontzi/brainblox-openrelay/blob/main/SECURITY.md",
+    preferred_languages: "en",
+    source_code: "https://github.com/anontzi/brainblox-openrelay",
+    auditors: "None"
+}
 no_allocator!();
 nostd_panic_handler!();
 
