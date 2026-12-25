@@ -14,6 +14,8 @@ Work in progress, not audited. See [SECURITY.md](SECURITY.md).
 4. **Send it, two ways.** Hand it to a relayer for a fast landing, or post it on the **open relay board** (a public board on Solana Edgenet, posted with your own ML-DSA key, no server in between), where anyone can execute it from the [open relay page](index.html) with their own wallet and earn its fee. The same order can go both ways; the first one in runs and the other is refused.
 5. **Whoever sends it is paid.** The relayer or executor pays Solana's Ed25519 transaction fee and gets the fee written in the order. Solana's native ML-DSA (SIMD-0759) is expected on mainnet in Feb 2027; until then this is how an ML-DSA key moves funds.
 
+For now an order takes at most **1 SOL** (amount and fee together); a close takes at most 1 SOL plus the vault's rent. The program refuses more.
+
 The program refuses an order that was changed, used before, expired, made for another vault, program or network, or signed by any key other than the vault's. A relayer can only choose not to send it, and anyone else can.
 
 ## What is in here
@@ -70,10 +72,6 @@ RPC_URL=<rpc> PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair
 ```
 
 It answers `GET /health`, `GET /vault/<public key>`, `POST /vault` and `POST /order` (see the top of `relayer/relayer.mjs`). It makes a vault only once its address already holds the rent, so a relayer only ever pays transaction fees, and every order pays the relayer the fee written in it.
-
-## $BBLX
-
-The Brainblox token on pump.fun: [`FTm1bfhjFwbecFL5EeFXb5hU6Rj6jnV72szmAMWFpump`](https://pump.fun/coin/FTm1bfhjFwbecFL5EeFXb5hU6Rj6jnV72szmAMWFpump). This is the only contract address. The open relay program does not use it: vaults hold SOL, and fees are paid in SOL.
 
 ## Licence
 

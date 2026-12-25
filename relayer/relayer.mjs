@@ -18,7 +18,7 @@ import {
   setTransactionMessageLifetimeUsingBlockhash, setTransactionMessageConfig, appendTransactionMessageInstructions,
   signTransactionMessageWithSigners, getBase64EncodedWireTransaction, getSignatureFromTransaction,
 } from '@solana/kit'
-import { decodeOrder, executeIx, createVaultIxs, vaultFor, vaultState, NETWORK, KIND, ORDER_LEN, SIGNATURE_LEN, PUBLIC_KEY_LEN, VAULT_LEN } from '../sdk/order.mjs'
+import { decodeOrder, executeIx, createVaultIxs, vaultFor, vaultState, NETWORK, KIND, ORDER_LEN, SIGNATURE_LEN, PUBLIC_KEY_LEN, VAULT_LEN, MAX_PER_ORDER } from '../sdk/order.mjs'
 
 const env = process.env
 const need = k => env[k] || (console.error(`set ${k}`), process.exit(1))
@@ -69,7 +69,7 @@ async function sendIxs(ixs, cu = CU_ORDER) {
   return { signature, pending: true }
 }
 
-const ERRORS = { 1: 'bad instruction', 2: 'bad accounts', 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'wrong order number', 13: 'expired', 14: 'bad signature', 15: 'not enough funds', 16: 'bad order' }
+const ERRORS = { 1: 'bad instruction', 2: 'bad accounts', 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'wrong order number', 13: 'expired', 14: 'bad signature', 15: 'not enough funds', 16: 'bad order', 17: 'too big: an order takes at most 1 SOL for now' }
 
 async function vaultInfo(publicKey) {
   if (publicKey.length !== PUBLIC_KEY_LEN) throw new Refused('an ML-DSA-44 public key is 1,312 bytes')
@@ -96,6 +96,7 @@ async function relay(order, signature) {
   if (o.network !== network) throw new Refused('this relayer is on another network')
   if (o.program !== program) throw new Refused('this order is for another program')
   if (![KIND.sendSol, KIND.closeVault].includes(o.kind)) throw new Refused('unknown order kind')
+  if (o.kind === KIND.sendSol && o.amount + o.fee > MAX_PER_ORDER) throw new Refused('an order takes at most 1 SOL (amount and fee together) for now')
   if (o.fee < MIN_FEE) throw new Refused(`this relayer asks at least ${MIN_FEE} lamports per order`)
   if (o.expires < BigInt(Math.floor(Date.now() / 1000))) throw new Refused('this order has expired')
   const st = vaultState((await accountData(o.vault))?.data)

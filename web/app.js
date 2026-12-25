@@ -14,7 +14,7 @@ import { NETWORKS } from './config.js'
 const $ = s => document.querySelector(s)
 const q = new URLSearchParams(location.search)
 const SOL = 1e9
-const ERRORS = { 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'already done, or not its turn yet', 13: 'expired', 14: 'bad signature', 15: 'not enough SOL in the vault', 16: 'bad order' }
+const ERRORS = { 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'already done, or not its turn yet', 13: 'expired', 14: 'bad signature', 15: 'not enough SOL in the vault', 16: 'bad order', 17: 'too big: an order takes at most 1 SOL for now' }
 
 let net = q.get('network') in NETWORKS ? q.get('network') : 'devnet'
 const boardUrl = q.get('board') || EDGENET

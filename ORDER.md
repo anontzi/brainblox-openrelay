@@ -19,6 +19,10 @@ All numbers are little-endian.
 | 142–149 | relayer fee, u64 lamports | paid to the relayer that brings the order |
 | 150–157 | minimum received, u64 | for swap orders later; signed, but not used by kind `1` |
 
+## The 1 SOL limit
+
+For now one order takes at most 1 SOL out of a vault, amount and relayer fee together. A close order takes at most 1 SOL plus the vault's own rent deposit; a vault holding more is emptied with send orders first. The program refuses anything bigger (error 17). The limit will be raised once the program has been used and reviewed for longer.
+
 ## Closing a vault
 
 A close order (kind `2`) sends everything the vault holds, its rent included, to the destination, minus the relayer fee. A 16-byte record stays at the vault address: byte 0 is `2` (closed) and bytes 8–15 hold the next order number. It keeps a tiny rent of its own (about 0.0004 SOL at today's rate).

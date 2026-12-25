@@ -12,7 +12,7 @@ import { newKey, vaultFor, encodeOrder, signOrder, createVaultIxs, executeIx, ne
 
 const SO = new URL('../program/target/deploy/brainblox_openrelay.so', import.meta.url).pathname
 const SOL = 1_000_000_000n
-const ERR = { WrongVaultAddress: 3, VaultExists: 4, NotAVault: 5, WrongDomain: 6, WrongNetwork: 7, WrongProgram: 8, WrongVault: 9, UnknownKind: 10, WrongDestination: 11, WrongOrderNumber: 12, Expired: 13, BadSignature: 14, NotEnoughFunds: 15, BadOrder: 16 }
+const ERR = { WrongVaultAddress: 3, VaultExists: 4, NotAVault: 5, WrongDomain: 6, WrongNetwork: 7, WrongProgram: 8, WrongVault: 9, UnknownKind: 10, WrongDestination: 11, WrongOrderNumber: 12, Expired: 13, BadSignature: 14, NotEnoughFunds: 15, BadOrder: 16, TooBig: 17 }
 
 let svm, program, payer, relayer, owner, vault, bump, cu = []
 
@@ -160,12 +160,39 @@ test('an unknown order kind is refused', async () => {
 })
 
 test('an order cannot take more than the vault holds, or the rent that keeps it alive', async () => {
+  const key = newKey(new Uint8Array(32).fill(31))
+  const v = await newVault(key, SOL / 10n)
   const dest = (await generateKeyPairSigner()).address
-  const all = balance(vault)
-  const o = order({ destination: dest, number: 2n, amount: all, fee: 0n })
-  const r = await send(relayer, [executeIx({ program, relayer, vault, destination: dest, order: o, signature: signOrder(o, owner.secretKey) })])
+  const o = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 10n + 1n, fee: 0n })
+  const r = await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: o, signature: signOrder(o, key.secretKey) })])
   assert.equal(r.code, ERR.NotEnoughFunds)
-  assert.equal(nextOrderNumber(svm.getAccount(vault).data), 2n, 'a refused order does not use up its number')
+  assert.equal(nextOrderNumber(svm.getAccount(v.vault).data), 0n, 'a refused order does not use up its number')
+})
+
+test('an order takes at most 1 SOL, amount and fee together', async () => {
+  const dest = (await generateKeyPairSigner()).address
+  for (const [amount, fee] of [[SOL + 1n, 0n], [SOL, 1n], [SOL / 2n, SOL]]) {
+    const o = order({ destination: dest, number: 2n, amount, fee })
+    const r = await send(relayer, [executeIx({ program, relayer, vault, destination: dest, order: o, signature: signOrder(o, owner.secretKey) })])
+    assert.equal(r.code, ERR.TooBig, `${amount} + ${fee}`)
+  }
+  // exactly 1 SOL is fine (on a vault of its own, so the main vault's order numbers stay as the other tests expect)
+  const key = newKey(new Uint8Array(32).fill(33))
+  const v = await newVault(key, 2n * SOL)
+  const fee = 10_000n
+  const o = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL - fee, fee })
+  const r = await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: o, signature: signOrder(o, key.secretKey) })])
+  assert.ok(r.ok, 'exactly 1 SOL is allowed: ' + r.logs)
+  assert.equal(balance(dest), SOL - fee)
+})
+
+test('a close takes at most 1 SOL plus the vault rent', async () => {
+  const key = newKey(new Uint8Array(32).fill(41))
+  const v = await newVault(key, 3n * SOL)
+  const dest = (await generateKeyPairSigner()).address
+  const close = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 0n })
+  const r = await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: close, signature: signOrder(close, key.secretKey) })])
+  assert.equal(r.code, ERR.TooBig)
 })
 
 test('a vault key can never be replaced', async () => {

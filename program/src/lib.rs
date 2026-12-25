@@ -23,6 +23,7 @@
 //!   the fee to the relayer, and the vault's next order number goes up by one, so it can never run again.
 //!   A close order (kind 2) sends everything to the destination instead and leaves a 16-byte record
 //!   with the next order number; opening the vault again with the same key carries that number on.
+//!   For now an order takes at most 1 SOL (amount and fee together); a close takes at most 1 SOL plus the vault's rent.
 #![no_std]
 
 use pinocchio::{
@@ -72,6 +73,9 @@ pub const KIND_CLOSE: u8 = 2;
 /// What a closed vault keeps: byte 0 = 2 (closed), bytes 8..16 = next order number.
 pub const CLOSED_LEN: usize = 16;
 const CLOSED: u8 = 2;
+/// The most one order can take out of a vault for now, amount and relayer fee together: 1 SOL.
+/// A close order may also take the vault's own rent deposit back on top of this.
+pub const MAX_PER_ORDER: u64 = 1_000_000_000;
 
 const PREPARED: usize = PreparedVerifyingKey::<false>::BYTE_LEN;
 /// Vault data: prepared key | state (1 = ready) | bump | 6 spare bytes | next order number (u64 LE).
@@ -98,6 +102,7 @@ enum Fail {
     BadSignature,
     NotEnoughFunds,
     BadOrder,
+    TooBig,
 }
 impl From<Fail> for ProgramError {
     fn from(f: Fail) -> Self {
@@ -256,12 +261,16 @@ fn execute(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
     }
 
     if kind == KIND_CLOSE {
-        vault.resize(CLOSED_LEN)?;
-        let keep = Rent::get()?.minimum_balance(CLOSED_LEN);
-        let out = vault.lamports().saturating_sub(keep);
+        let rent = Rent::get()?;
+        // a close takes everything out: at most 1 SOL plus the vault's own rent deposit
+        let out = vault.lamports().saturating_sub(rent.minimum_balance(CLOSED_LEN));
+        if out > MAX_PER_ORDER + rent.minimum_balance(VAULT_LEN) {
+            return Err(Fail::TooBig.into());
+        }
         if out < fee {
             return Err(Fail::NotEnoughFunds.into());
         }
+        vault.resize(CLOSED_LEN)?;
         *vault.try_borrow_mut_lamports()? -= out;
         *destination.try_borrow_mut_lamports()? += out - fee;
         *relayer.try_borrow_mut_lamports()? += fee;
@@ -270,6 +279,9 @@ fn execute(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
     }
 
     let total = amount.checked_add(fee).ok_or(Fail::NotEnoughFunds)?;
+    if total > MAX_PER_ORDER {
+        return Err(Fail::TooBig.into());
+    }
     let keep = Rent::get()?.minimum_balance(VAULT_LEN);
     if vault.lamports().saturating_sub(keep) < total {
         return Err(Fail::NotEnoughFunds.into());

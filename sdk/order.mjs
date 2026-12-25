@@ -9,6 +9,8 @@ export const VERSION = 1
 export const NETWORK = { devnet: 1, mainnet: 2 }
 export const KIND = { sendSol: 1, closeVault: 2 }
 export const ORDER_LEN = 158
+/** The most one order can take out, amount and fee together, for now (the program refuses more). */
+export const MAX_PER_ORDER = 1_000_000_000n
 export const SIGNATURE_LEN = 2420
 export const PUBLIC_KEY_LEN = 1312
 export const SYSTEM_PROGRAM = address('11111111111111111111111111111111')
