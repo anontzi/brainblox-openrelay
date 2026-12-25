@@ -86,13 +86,22 @@ const bad = await post('/order', { order: b64(tampered), signature: b64(signOrde
 console.log('changed destination →', bad.status, bad.error)
 assert.equal(bad.status, 400)
 
-const close = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 20_000n })
+// the vault still holds about 1.75 SOL: more than a close may take (1 SOL plus rent), so it is refused
+const bigClose = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 20_000n })
+const refusedClose = await post('/order', { order: b64(bigClose), signature: b64(signOrder(bigClose, key.secretKey)) })
+console.log('close with 1.75 SOL inside →', refusedClose.status, refusedClose.error)
+assert.equal(refusedClose.status, 400)
+// so send 0.9 SOL out first, then close
+const out = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, destination: dest, amount: 9n * SOL / 10n, fee: 20_000n })
+assert.ok((await post('/order', { order: b64(out), signature: b64(signOrder(out, key.secretKey)) })).signature)
+const close = encodeOrder({ network: NETWORK.devnet, program, vault, number: 2n, expires: now + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 20_000n })
 const closed = await post('/order', { order: b64(close), signature: b64(signOrder(close, key.secretKey)) })
 console.log('close vault →', closed)
 assert.ok(closed.signature, closed.error)
 info = await get('/vault/' + pk)
 console.log('vault after close', info, '· destination now holds', Number(await bal(dest)) / 1e9, 'SOL')
 assert.equal(info.state, 'closed')
+assert.equal(info.next, '3')
 console.log('\nall end-to-end checks passed')
 stop()
 process.exit(0)
