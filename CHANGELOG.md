@@ -2,6 +2,8 @@
 
 ## 2026-12-26
 
+- Open relay board: a signed order can be posted as a memo on Solana Edgenet with the player's own ML-DSA key (`sdk/board.mjs`), no server in between. About 7.4 KB per post.
+- Open relay page (`index.html`): lists the board's orders with their status (ready, waiting for an earlier order, done, expired) and executes one with any Wallet Standard wallet that signs v1 transactions; the executor pays Solana's fee and earns the order's fee. Tested end to end in a browser with a test wallet on a local validator.
 - Relayer (`relayer/relayer.mjs`): checks an order, simulates it and sends it as a v1 transaction; makes a vault once its address holds the rent. Tested end to end on a local validator: make a vault, send SOL, a replay and a changed destination refused, close the vault.
 - Explorer metadata: `tools/make-metadata.mjs` writes a Codama IDL and security.txt for the Program Metadata program, and the program carries a security.txt in its binary.
 - `DEPLOY.md`: devnet and mainnet deploy, metadata and the verified build with `solana-verify`.

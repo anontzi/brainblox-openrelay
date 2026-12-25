@@ -11,7 +11,9 @@
     "test": "node --test tests/*.test.mjs",
     "e2e": "node tests/relayer-e2e.mjs",
     "relayer": "node relayer/relayer.mjs",
-    "metadata": "node tools/make-metadata.mjs"
+    "metadata": "node tools/make-metadata.mjs",
+    "build:web": "node tools/build-web.mjs",
+    "e2e:page": "node tests/page-e2e.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^2.0.0",
@@ -19,6 +21,8 @@
     "@solana/kit": "^8.7.0"
   },
   "devDependencies": {
+    "@wallet-standard/app": "^1.1.1",
+    "esbuild": "^0.28.2",
     "litesvm": "^1.6.5"
   }
 }

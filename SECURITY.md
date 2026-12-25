@@ -6,6 +6,8 @@ What the tests cover is in `tests/openrelay.test.mjs`: changed amount, destinati
 
 An end-to-end run with the relayer on a local validator covers making a vault, sending SOL, a replay, a changed destination and closing.
 
+Orders on the open relay board are public before they run. That is by design: it is what lets anyone execute them. Nothing in an order can be changed by whoever executes it.
+
 What is not covered yet: devnet runs, fuzzing, and formal checks of the order rules.
 
 If you find a problem, open an issue without the details and ask for a private way to send them, or reach [@brainbloxsol](https://x.com/brainbloxsol) on X.

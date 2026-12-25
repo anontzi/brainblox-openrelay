@@ -42,6 +42,14 @@ Run a relayer:
 RPC_URL=https://api.devnet.solana.com PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair.json npm run relayer
 ```
 
+### The open relay page
+
+Put the program ID in `web/config.js`, rebuild the page and turn on GitHub Pages (Settings → Pages → main, root):
+
+```sh
+npm run build:web
+```
+
 ## 4. Mainnet, with a verified build
 
 A verified build lets anyone check that the program on chain was built from this repo at a given commit. Build it in Docker with `solana-verify`, and deploy that exact file:

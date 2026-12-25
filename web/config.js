@@ -1,0 +1,6 @@
+// Where the program lives on each network. A program ID is filled in once it is deployed (see DEPLOY.md).
+// For testing, the page also takes ?network=, ?rpc=, ?program= and ?board= (an Edgenet RPC URL) in its address.
+export const NETWORKS = {
+  devnet: { label: 'Devnet', rpc: 'https://api.devnet.solana.com', program: '', chain: 'solana:devnet', explorer: '?cluster=devnet' },
+  mainnet: { label: 'Mainnet', rpc: 'https://api.mainnet-beta.solana.com', program: '', chain: 'solana:mainnet', explorer: '' },
+}
