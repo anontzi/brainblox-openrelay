@@ -2,6 +2,9 @@
 
 ## 2026-12-26
 
+- One relayer for both networks: `relay.brainblox.world/devnet/...` and `/mainnet/...`, each with its own RPC, program and key (`DEVNET_*` and `MAINNET_*` settings); paths without a network still mean devnet. The yard watcher executes each order on the network signed into it.
+- Yard memos name their network (`brainblox openrelay devnet | …`), so the yard is readable in an explorer; the name must match the signed network byte, and memos without it are still read.
+- Devnet in the bunker: the Network menu next to the Vault on brainblox.world/bunker switches to Solana devnet (test SOL) on the same page, with the same key.
 - Yard fallback: the relayer watches the open relay yard on Edgenet and executes any order nobody has executed within 120 seconds (`WAIT`, `YARD_WATCH=0` turns it off). The bunker now posts every order to the yard, so anyone can execute it first and earn the fee. Tested on devnet: a yard order executed by the relayer 130 seconds after it was posted.
 - On devnet: the Brainblox bunker has a Vault button (make, activate, send, close, signed offline with the PIN), coming soon for everyone while our team tests it; the open relay page is online at brainblox.world/openrelay, and the official devnet relayer runs at relay.brainblox.world. The page links to the bunker for your own vault.
 - `sdk/browser.mjs` and `web/openrelay-sdk.js`: the SDK as one browser module for apps that hold the key themselves (the bunker copies it).

@@ -47,17 +47,25 @@ export function edgenetKey(seed) {
   }
 }
 
-/** The memo text for a signed order: the prefix, then base64 of order | signature (3,438 characters). */
-export const yardMemo = (order, signature) => PREFIX + toB64(cat(order, signature))
+/** The network name in a memo, from the order's network byte (1 devnet, 2 mainnet), so a reader sees it without decoding. */
+const NET_NAMES = { 1: 'devnet', 2: 'mainnet' }
 
-/** The order and signature in a yard memo, or null if the memo is not one. */
+/** The memo text for a signed order: "brainblox openrelay devnet | " (or mainnet), then base64 of order | signature. */
+export const yardMemo = (order, signature) => {
+  const net = NET_NAMES[order[20]]
+  return (net ? `brainblox openrelay ${net} | ` : PREFIX) + toB64(cat(order, signature))
+}
+
+/** The order and signature in a yard memo, or null if the memo is not one. Memos without a network name are read too. */
 export function parseYardMemo(text) {
   const t = String(text || '').replace(/^\[\d+\]\s*/, '')
-  if (!t.startsWith(PREFIX)) return null
+  const m = t.match(/^brainblox openrelay(?: (devnet|mainnet))? \| /)
+  if (!m) return null
   try {
-    const b = fromB64(t.slice(PREFIX.length))
+    const b = fromB64(t.slice(m[0].length))
     if (b.length !== ORDER_LEN + SIGNATURE_LEN) return null
-    return { order: b.subarray(0, ORDER_LEN), signature: b.subarray(ORDER_LEN) }
+    if (m[1] && NET_NAMES[b[20]] !== m[1]) return null   // the name must match the signed network byte
+    return { order: b.subarray(0, ORDER_LEN), signature: b.subarray(ORDER_LEN), network: NET_NAMES[b[20]] || null }
   } catch { return null }
 }
 

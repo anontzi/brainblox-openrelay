@@ -7,7 +7,7 @@ Work in progress, **not audited**. Keep at most 1 SOL in a vault for now. See [S
 **Live on devnet:** program [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), with its IDL and security.txt published on chain. Open relay page: [anontzi.github.io/brainblox-openrelay](https://anontzi.github.io/brainblox-openrelay/).
 
 
-**Use it on devnet:** execute other people's signed orders on the [open relay page](https://brainblox.world/openrelay). Making, sending and closing your own vault in the [Brainblox bunker](https://brainblox.world/bunker) (the Vault button) is coming soon: our team is testing it, and you can look around it now. The official devnet relayer runs at `https://relay.brainblox.world`. It also watches the yard: an order nobody has executed within 120 seconds is executed by the official relayer, so every order runs even when no one else is around.
+**Use it on devnet:** in the [Brainblox bunker](https://brainblox.world/bunker?net=devnet), pick **Devnet** in the Network menu next to the Vault, then make your vault, send and close with test SOL. Execute other people's signed orders on the [open relay page](https://brainblox.world/openrelay). The mainnet Vault is coming soon on the same page. The official relayer runs at `https://relay.brainblox.world`, with `/devnet` and `/mainnet` paths for each network. It also watches the yard: an order nobody has executed within 120 seconds is executed by the official relayer, so every order runs even when no one else is around.
 ## How it works
 
 1. **Make a vault once.** The vault is an account owned by the program, at the address `["vault", sha256(your ML-DSA-44 public key)]`. Your public key is locked into it and can never change. Its rent deposit is about 0.053 SOL at today's rate; you get it back when you close the vault. Anyone can pay it, and if you send SOL to the address first, the vault is paid from that.
@@ -75,9 +75,11 @@ RPC_URL=<rpc> PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair
 
 On a host where secrets are environment variables, put the keypair's JSON array in `RELAYER_KEY_JSON` instead of `RELAYER_KEY`.
 
+One relayer can serve devnet and mainnet at once, each with its own RPC, program and key: set `DEVNET_RPC_URL`, `DEVNET_PROGRAM_ID`, `DEVNET_RELAYER_KEY_JSON` and `MAINNET_RPC_URL`, `MAINNET_PROGRAM_ID`, `MAINNET_RELAYER_KEY_JSON` (or `..._RELAYER_KEY` for a file). The plain names above still set up the one network named in `NETWORK`.
+
 The relayer also watches the open relay yard on Edgenet: an order nobody has executed within `WAIT` seconds (default 120) is executed by the relayer itself. Set `YARD_WATCH=0` to turn this off, or `YARD_URL` for another Edgenet RPC.
 
-It answers `GET /health`, `GET /vault/<public key>`, `POST /vault` and `POST /order` (see the top of `relayer/relayer.mjs`). It makes a vault only once its address already holds the rent, so a relayer only ever pays transaction fees, and every order pays the relayer the fee written in it.
+It answers `GET /<network>/health`, `GET /<network>/vault/<public key>`, `POST /<network>/vault` and `POST /<network>/order`, where `<network>` is `devnet` or `mainnet`; without it a path means devnet, or the only network set up, and `GET /health` lists every network (see the top of `relayer/relayer.mjs`). The yard watcher reads each order's signed network byte and executes it on that network. It makes a vault only once its address already holds the rent, so a relayer only ever pays transaction fees, and every order pays the relayer the fee written in it.
 
 ## Licence
 

@@ -12,7 +12,8 @@ const signature = signOrder(order, key.secretKey)
 
 test('a yard memo round-trips the order and its signature', () => {
   const memo = yardMemo(order, signature)
-  assert.ok(memo.startsWith('brainblox openrelay | '))
+  assert.ok(memo.startsWith('brainblox openrelay devnet | '))
+  assert.equal(parseYardMemo(memo).network, 'devnet')
   for (const m of [memo, `[${memo.length}] ${memo}`]) {
     const p = parseYardMemo(m)
     assert.deepEqual([...p.order], [...order])
@@ -20,6 +21,10 @@ test('a yard memo round-trips the order and its signature', () => {
   }
   assert.equal(parseYardMemo('brainblox xp | total 5'), null)
   assert.equal(parseYardMemo('brainblox openrelay | bm90IGFuIG9yZGVy'), null)
+  // memos from before the network name are still read
+  assert.deepEqual([...parseYardMemo(memo.replace('brainblox openrelay devnet | ', 'brainblox openrelay | ')).order], [...order])
+  // a name that does not match the signed network byte is refused
+  assert.equal(parseYardMemo(memo.replace(' devnet | ', ' mainnet | ')), null)
 })
 
 test('a yard post fits in an Edgenet v2 transaction (8,192 bytes) and is a valid ML-DSA signature', async () => {

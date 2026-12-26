@@ -42,6 +42,8 @@ Run a relayer:
 RPC_URL=https://api.devnet.solana.com PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair.json npm run relayer
 ```
 
+Once the program is on mainnet, the same relayer can serve both networks: keep the devnet settings and add `MAINNET_RPC_URL`, `MAINNET_PROGRAM_ID` and `MAINNET_RELAYER_KEY_JSON` (a separate key with a little SOL). Then `/devnet/...` and `/mainnet/...` each reach their own network.
+
 ### The open relay page
 
 Put the program ID in `web/config.js`, rebuild the page and turn on GitHub Pages (Settings → Pages → main, root):
