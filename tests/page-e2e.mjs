@@ -1,5 +1,5 @@
 // The open relay page end to end, in a real browser: a local validator with the program, a vault made through
-// the relayer, two signed orders on a stand-in Edgenet board, and a test wallet (Wallet Standard, v1 signing)
+// the relayer, two signed orders on a stand-in Edgenet yard, and a test wallet (Wallet Standard, v1 signing)
 // that executes the first order from the page and earns its fee.
 //   npm run build && node tools/build-web.mjs && node tests/page-e2e.mjs
 // Needs solana-test-validator and solana-keygen on PATH, and Playwright (PLAYWRIGHT=/path/to/playwright/index.mjs).
@@ -11,7 +11,7 @@ import http from 'node:http'
 import assert from 'node:assert/strict'
 import { createSolanaRpc, address, generateKeyPairSigner, lamports, getTransactionDecoder, getTransactionEncoder, signBytes } from '@solana/kit'
 import { newKey, vaultFor, encodeOrder, signOrder, NETWORK } from '../sdk/order.mjs'
-import { boardMemo } from '../sdk/board.mjs'
+import { yardMemo } from '../sdk/yard.mjs'
 
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright')
 const root = new URL('..', import.meta.url).pathname
@@ -49,7 +49,7 @@ await airdrop(vault, 2n * SOL)
 const made = await (await fetch(RELAY + '/vault', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publicKey: b64(key.publicKey) }) })).json()
 assert.ok(made.signature, made.error)
 
-// two signed orders on a stand-in Edgenet board
+// two signed orders on a stand-in Edgenet yard
 const dest = (await generateKeyPairSigner()).address
 const now = BigInt(Math.floor(Date.now() / 1000))
 // order #1 is the bigger one, so it is listed first even though it has to wait for #0
@@ -64,7 +64,7 @@ servers.push(http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c
   const { id, method } = JSON.parse(body)
   const result = method === 'getSignaturesForAddress'
-    ? orders.map((o, i) => ({ signature: 'edgenetTx' + i, blockTime: Number(now) - i, err: null, memo: boardMemo(o.order, o.signature) })).reverse()
+    ? orders.map((o, i) => ({ signature: 'edgenetTx' + i, blockTime: Number(now) - i, err: null, memo: yardMemo(o.order, o.signature) })).reverse()
     : null
   res.writeHead(200, cors); res.end(JSON.stringify({ jsonrpc: '2.0', id, result }))
 }).listen(8790))
@@ -110,7 +110,7 @@ await page.addInitScript(addr => {
   window.addEventListener('wallet-standard:app-ready', ({ detail }) => cb(detail))
 }, executor.address)
 
-await page.goto(`http://127.0.0.1:8795/?network=devnet&rpc=${encodeURIComponent(RPC)}&program=${program}&board=${encodeURIComponent('http://127.0.0.1:8790')}`)
+await page.goto(`http://127.0.0.1:8795/?network=devnet&rpc=${encodeURIComponent(RPC)}&program=${program}&yard=${encodeURIComponent('http://127.0.0.1:8790')}`)
 await page.waitForSelector('.card')
 await page.screenshot({ path: join(shots, 'openrelay-page-before.png'), fullPage: true })
 const cards = await page.locator('.card').allInnerTexts()

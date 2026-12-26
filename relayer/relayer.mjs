@@ -12,8 +12,8 @@
 //   GET  /vault/:publicKey  vault address, state, next order number, balance and the deposit it needs (public key as base64)
 //   POST /vault  {publicKey}            make the vault once its address holds enough SOL for its rent (base64)
 //   POST /order  {order, signature}     check, simulate and send a signed order (base64)
-// Board: it also watches the open board on Edgenet. An order nobody has executed within WAIT seconds
-// (default 120) is executed by this relayer. BOARD_WATCH=0 turns this off; BOARD_URL sets the Edgenet RPC.
+// Yard: it also watches the open yard on Edgenet. An order nobody has executed within WAIT seconds
+// (default 120) is executed by this relayer. YARD_WATCH=0 turns this off; YARD_URL sets the Edgenet RPC.
 import http from 'node:http'
 import { readFileSync } from 'node:fs'
 import {
@@ -21,7 +21,7 @@ import {
   setTransactionMessageLifetimeUsingBlockhash, setTransactionMessageConfig, appendTransactionMessageInstructions,
   signTransactionMessageWithSigners, getBase64EncodedWireTransaction, getSignatureFromTransaction,
 } from '@solana/kit'
-import { readBoard, EDGENET } from '../sdk/board.mjs'
+import { readYard, EDGENET } from '../sdk/yard.mjs'
 import { decodeOrder, executeIx, createVaultIxs, vaultFor, vaultState, NETWORK, KIND, ORDER_LEN, SIGNATURE_LEN, PUBLIC_KEY_LEN, VAULT_LEN, MAX_PER_ORDER } from '../sdk/order.mjs'
 
 const env = process.env
@@ -135,7 +135,7 @@ const server = http.createServer(async (req, res) => {
     reply(e instanceof Refused || e instanceof SyntaxError ? 400 : 500, { error: e.message })
   }
 })
-// ---- Board watcher: the fallback executor ----
+// ---- Yard watcher: the fallback executor ----
 const WAIT = Number(env.WAIT || 120)
 const done = new Set()
 // A refusal is final unless the order is simply waiting for an earlier one.
@@ -144,10 +144,10 @@ const settled = e => {
   if (m) return BigInt(m[2]) < BigInt(m[1])
   return true
 }
-async function watchBoard() {
+async function watchYard() {
   try {
     const now = Math.floor(Date.now() / 1000)
-    const posts = (await readBoard({ url: env.BOARD_URL || EDGENET, limit: 100 })).filter(p => !done.has(p.tx) && p.time && now - p.time >= WAIT)
+    const posts = (await readYard({ url: env.YARD_URL || EDGENET, limit: 100 })).filter(p => !done.has(p.tx) && p.time && now - p.time >= WAIT)
     posts.sort((a, b) => a.time - b.time)
     for (const p of posts) {
       const o = decodeOrder(p.order)
@@ -155,14 +155,14 @@ async function watchBoard() {
       try {
         const r = await serial(() => relay(p.order, p.signature))
         done.add(p.tx)
-        console.log(`board order #${o.number} for ${o.vault} executed after ${now - p.time}s: ${r.signature}`)
+        console.log(`yard order #${o.number} for ${o.vault} executed after ${now - p.time}s: ${r.signature}`)
       } catch (e) {
         if (e instanceof Refused && settled(e)) done.add(p.tx)
       }
     }
-  } catch (e) { console.error('board watch:', e.message) }
-  setTimeout(watchBoard, 15_000)
+  } catch (e) { console.error('yard watch:', e.message) }
+  setTimeout(watchYard, 15_000)
 }
-if (env.BOARD_WATCH !== '0') watchBoard()
+if (env.YARD_WATCH !== '0') watchYard()
 
-server.listen(PORT, () => console.log(`Brainblox open relayer on :${PORT} · program ${program} · ${env.NETWORK || 'devnet'} · relayer ${relayer.address} · min fee ${MIN_FEE} lamports · board fallback after ${env.BOARD_WATCH === '0' ? 'off' : WAIT + 's'}`))
+server.listen(PORT, () => console.log(`Brainblox open relayer on :${PORT} · program ${program} · ${env.NETWORK || 'devnet'} · relayer ${relayer.address} · min fee ${MIN_FEE} lamports · yard fallback after ${env.YARD_WATCH === '0' ? 'off' : WAIT + 's'}`))

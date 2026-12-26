@@ -2,19 +2,19 @@
 
 ## 2026-12-26
 
-- Board fallback: the relayer watches the open relay board on Edgenet and executes any order nobody has executed within 120 seconds (`WAIT`, `BOARD_WATCH=0` turns it off). The bunker now posts every order to the board, so anyone can execute it first and earn the fee. Tested on devnet: a board order executed by the relayer 130 seconds after it was posted.
+- Yard fallback: the relayer watches the open relay yard on Edgenet and executes any order nobody has executed within 120 seconds (`WAIT`, `YARD_WATCH=0` turns it off). The bunker now posts every order to the yard, so anyone can execute it first and earn the fee. Tested on devnet: a yard order executed by the relayer 130 seconds after it was posted.
 - Usable on devnet: the Brainblox bunker has a Vault button (make, activate, send, close, signed offline with the PIN), the open relay page is online at brainblox.world/openrelay, and the official devnet relayer runs at relay.brainblox.world. The page links to the bunker for your own vault.
 - `sdk/browser.mjs` and `web/openrelay-sdk.js`: the SDK as one browser module for apps that hold the key themselves (the bunker copies it).
 - The relayer also reads its keypair from `RELAYER_KEY_JSON`, for hosts where secrets are environment variables.
 - Not audited, so keep at most 1 SOL in a vault: said at the top of the README, in SECURITY.md and on the open relay page, and a yellow note on any order whose vault holds more than 1 SOL.
 - Limit for now: an order takes at most 1 SOL out of a vault, amount and relayer fee together; a close takes at most 1 SOL plus the vault's rent. The program refuses more (error 17, TooBig), and the relayer and the page say why. Devnet program upgraded.
 - Deployed on devnet: [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet). IDL and security.txt published with the Program Metadata program. The open relay page points at it.
-- Live run on devnet and Edgenet (`tests/live-devnet.mjs`): a vault made through the relayer from SOL sent to its address, orders sent by the official relayer, an order posted on the real Edgenet board with the player's own ML-DSA key, read back, and executed from the open relay page with a test wallet ([transaction](https://explorer.solana.com/tx/4ZJe1UTuQ3bVgd9J7insQ3A8zKjtsSdxTo4oAbjNtbD8pGFmNj4Q7Unxyisf6cfNvEMRjDbr2Vc98t24TeCSs2sN?cluster=devnet)).
-- Board posts ask for 1.4 million compute units: the memo program uses about 1.2 million to check a 3.4 KB memo, and the first try at 200,000 failed.
-- `edgenetKey(seed)` in `sdk/board.mjs` gives the same Edgenet key as the game from the same seed.
+- Live run on devnet and Edgenet (`tests/live-devnet.mjs`): a vault made through the relayer from SOL sent to its address, orders sent by the official relayer, an order posted in the real Edgenet yard with the player's own ML-DSA key, read back, and executed from the open relay page with a test wallet ([transaction](https://explorer.solana.com/tx/4ZJe1UTuQ3bVgd9J7insQ3A8zKjtsSdxTo4oAbjNtbD8pGFmNj4Q7Unxyisf6cfNvEMRjDbr2Vc98t24TeCSs2sN?cluster=devnet)).
+- Yard posts ask for 1.4 million compute units: the memo program uses about 1.2 million to check a 3.4 KB memo, and the first try at 200,000 failed.
+- `edgenetKey(seed)` in `sdk/yard.mjs` gives the same Edgenet key as the game from the same seed.
 - Open relay page: orders not executed yet come first, biggest first (a close order counts as everything its vault holds). Executed orders stay listed under Executed, marked Executed; expired ones come last.
-- Open relay board: a signed order can be posted as a memo on Solana Edgenet with the player's own ML-DSA key (`sdk/board.mjs`), no server in between. About 7.4 KB per post.
-- Open relay page (`index.html`): lists the board's orders with their status (ready, waiting for an earlier order, done, expired) and executes one with any Wallet Standard wallet that signs v1 transactions; the executor pays Solana's fee and earns the order's fee. Tested end to end in a browser with a test wallet on a local validator.
+- Open relay yard: a signed order can be posted as a memo on Solana Edgenet with the player's own ML-DSA key (`sdk/yard.mjs`), no server in between. About 7.4 KB per post.
+- Open relay page (`index.html`): lists the yard's orders with their status (ready, waiting for an earlier order, done, expired) and executes one with any Wallet Standard wallet that signs v1 transactions; the executor pays Solana's fee and earns the order's fee. Tested end to end in a browser with a test wallet on a local validator.
 - Relayer (`relayer/relayer.mjs`): checks an order, simulates it and sends it as a v1 transaction; makes a vault once its address holds the rent. Tested end to end on a local validator: make a vault, send SOL, a replay and a changed destination refused, close the vault.
 - Explorer metadata: `tools/make-metadata.mjs` writes a Codama IDL and security.txt for the Program Metadata program, and the program carries a security.txt in its binary.
 - `DEPLOY.md`: devnet and mainnet deploy, metadata and the verified build with `solana-verify`.

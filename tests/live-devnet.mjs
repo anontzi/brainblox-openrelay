@@ -1,6 +1,6 @@
 // A live run on Solana devnet and Edgenet: a funded payer makes a vault for a test player, the official relayer
-// sends one order, the player posts a second order on the Edgenet open relay board, and it is read back from
-// Edgenet. Run the open relay page against devnet afterwards to execute the board order.
+// sends one order, the player posts a second order on the Edgenet open relay yard, and it is read back from
+// Edgenet. Run the open relay page against devnet afterwards to execute the yard order.
 //   PROGRAM_ID=<id> PAYER_KEY=payer.json RELAYER_KEY=relayer.json node tests/live-devnet.mjs
 // The relayer must be running (npm run relayer) with the same program and network. With a proxy, set NODE_USE_ENV_PROXY=1.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -11,7 +11,7 @@ import {
   getBase64EncodedWireTransaction, getSignatureFromTransaction, AccountRole, generateKeyPairSigner,
 } from '@solana/kit'
 import { vaultFor, encodeOrder, signOrder, vaultState, NETWORK } from '../sdk/order.mjs'
-import { edgenetKey, postToBoard, readBoard, rpc as edgenet, EDGENET } from '../sdk/board.mjs'
+import { edgenetKey, postToYard, readYard, rpc as edgenet, EDGENET } from '../sdk/yard.mjs'
 
 const env = process.env
 const RPC = env.RPC_URL || 'https://api.devnet.solana.com', RELAY = env.RELAY || 'http://127.0.0.1:8787'
@@ -66,21 +66,21 @@ assert.ok(r1.signature, r1.error)
 assert.ok(await bal(dest) >= SOL / 100n)
 next++
 
-// 3. the next order on the Edgenet open relay board, posted with the player's own ML-DSA key
+// 3. the next order on the Edgenet open relay yard, posted with the player's own ML-DSA key
 if ((await edgenet('getBalance', [player.address])).value < 1e8) {
   console.log('Edgenet airdrop for the player…', await edgenet('requestAirdrop', [player.address, 1e9]))
   for (let i = 0; i < 30 && (await edgenet('getBalance', [player.address])).value < 1e8; i++) await wait(1000)
 }
 const o2 = encodeOrder({ network: NETWORK.devnet, program, vault, number: next, expires: now + 6n * 3600n, destination: dest, amount: SOL / 50n, fee: 30_000n })
 const s2 = signOrder(o2, player.keys.secretKey)
-const boardTx = await postToBoard(player, o2, s2)
-console.log('posted to the Edgenet board →', boardTx)
+const yardTx = await postToYard(player, o2, s2)
+console.log('posted to the Edgenet yard →', yardTx)
 let found
 for (let i = 0; i < 40 && !found; i++) {
   await wait(1500)
-  found = (await readBoard({ limit: 50 })).find(p => Buffer.from(p.order).equals(Buffer.from(o2)))
+  found = (await readYard({ limit: 50 })).find(p => Buffer.from(p.order).equals(Buffer.from(o2)))
 }
-assert.ok(found, 'the order is on the board')
+assert.ok(found, 'the order is in the yard')
 console.log('read back from Edgenet: order #' + next, 'in', found.tx)
 console.log(`\nlive checks passed. Open the page to execute order #${next}:`)
 console.log(`  index.html?network=devnet&program=${program}`)

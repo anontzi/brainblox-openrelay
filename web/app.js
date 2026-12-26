@@ -1,4 +1,4 @@
-// The open relay page: lists signed orders from the Edgenet board and lets anyone execute one with their
+// The open relay page: lists signed orders from the Edgenet yard and lets anyone execute one with their
 // own wallet. The wallet pays Solana's fee; the Brainblox program checks the ML-DSA-44 signature and pays
 // the executor the fee written in the order. Built into app.bundle.js by tools/build-web.mjs.
 import {
@@ -8,7 +8,7 @@ import {
 } from '@solana/kit'
 import { getWallets } from '@wallet-standard/app'
 import { decodeOrder, executeIx, vaultState, NETWORK, KIND } from '../sdk/order.mjs'
-import { readBoard, EDGENET } from '../sdk/board.mjs'
+import { readYard, EDGENET } from '../sdk/yard.mjs'
 import { NETWORKS } from './config.js'
 
 const $ = s => document.querySelector(s)
@@ -17,7 +17,7 @@ const SOL = 1e9
 const ERRORS = { 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'already done, or not its turn yet', 13: 'expired', 14: 'bad signature', 15: 'not enough SOL in the vault', 16: 'bad order', 17: 'too big: at most 1 SOL per order for now (a close: 1 SOL plus the vault rent, so send some out first)' }
 
 let net = q.get('network') in NETWORKS ? q.get('network') : 'devnet'
-const boardUrl = q.get('board') || EDGENET
+const yardUrl = q.get('yard') || EDGENET
 let wallet = null, account = null, orders = [], busy = false
 const cfg = () => ({ ...NETWORKS[net], ...(q.get('rpc') && { rpc: q.get('rpc') }), ...(q.get('program') && { program: q.get('program') }) })
 const rpc = () => createSolanaRpc(cfg().rpc)
@@ -62,9 +62,9 @@ async function load() {
   $('#net').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { net = b.dataset.n; history.replaceState(null, '', '?' + new URLSearchParams({ ...Object.fromEntries(q), network: net })); load() })
   if (!c.program) { orders = []; $('#prog').innerHTML = `The Brainblox open relay program is not on ${c.label} yet.`; render(); return }
   $('#prog').innerHTML = `Program <a href="${link('address', c.program)}" target="_blank" rel="noopener">${short(c.program)}</a> on ${c.label}`
-  $('#list').innerHTML = '<p class="muted">Reading the board on Edgenet…</p>'
+  $('#list').innerHTML = '<p class="muted">Reading the yard on Edgenet…</p>'
   try {
-    const posts = await readBoard({ url: boardUrl })
+    const posts = await readYard({ url: yardUrl })
     const seen = new Set(), mine = []
     for (const p of posts) {
       const o = decodeOrder(p.order)
@@ -89,7 +89,7 @@ async function load() {
       return { ...m, status, size, big: v.lamports > 1_100_000_000n }
     })
     render()
-  } catch (e) { $('#list').innerHTML = `<p class="bad">Could not read the board: ${esc(e.message)}</p>` }
+  } catch (e) { $('#list').innerHTML = `<p class="bad">Could not read the yard: ${esc(e.message)}</p>` }
 }
 
 const LABEL = { ready: 'Ready', waiting: 'Waiting for an earlier order', done: 'Executed', expired: 'Expired', 'no vault': 'Vault not found' }
@@ -102,7 +102,7 @@ function render() {
   const executed = orders.filter(o => o.status === 'done').sort(bySize).slice(0, 50)
   const other = orders.filter(o => !PENDING.has(o.status) && o.status !== 'done').sort(bySize).slice(0, 20)
   $('#count').textContent = `${orders.filter(o => o.status === 'ready').length} ready to execute`
-  if (!orders.length) { $('#list').innerHTML = cfg().program ? '<p class="muted">No orders on the board right now.</p>' : ''; return }
+  if (!orders.length) { $('#list').innerHTML = cfg().program ? '<p class="muted">No orders in the yard right now.</p>' : ''; return }
   const row = m => {
     const o = m.o, what = o.kind === KIND.closeVault ? `Close vault, send everything (${sol(m.size)} SOL)` : `Send ${sol(o.amount)} SOL`
     const btn = m.status === 'ready' ? `<button class="go exec" data-id="${o.vault}:${o.number}" ${account && !busy ? '' : 'disabled'}>${account ? `Execute, earn ${sol(o.fee)} SOL` : 'Connect a wallet to execute'}</button>` : ''

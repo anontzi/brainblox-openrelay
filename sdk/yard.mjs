@@ -1,4 +1,4 @@
-// The open relay board: signed orders posted as memos on Solana Edgenet, where anyone can pick one up
+// The open relay yard: signed orders posted as memos on Solana Edgenet, where anyone can pick one up
 // and execute it (see index.html). No server of ours: the player's own ML-DSA-44 key posts the memo,
 // as a native ML-DSA (SIMD-0759) v2 transaction, the same way the game syncs XP.
 // Works in the browser and in Node.
@@ -9,9 +9,9 @@ import { ORDER_LEN, SIGNATURE_LEN } from './order.mjs'
 
 export const EDGENET = 'https://edgenet.solana.com'
 export const MEMO_PROGRAM = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'
-export const BOARD_SEED = 'brainblox open relay board v1'
-/** Every board post lists this read-only account, so one query finds every order. */
-export const BOARD = sha256(new TextEncoder().encode(BOARD_SEED))
+export const YARD_SEED = 'brainblox open relay yard v1'
+/** Every yard post lists this read-only account, so one query finds every order. */
+export const YARD = sha256(new TextEncoder().encode(YARD_SEED))
 export const PREFIX = 'brainblox openrelay | '
 
 const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
@@ -37,7 +37,7 @@ const onCurve = a => { try { ed25519.Point.fromBytes(a); return true } catch { r
 /**
  * An Edgenet key from a 32-byte seed, in the same shape as the game's (edgenet.js keyFromSeed): the ML-DSA-44
  * keys, plus the player's typed-signer address on Edgenet (SIMD-0759) and its bump. The same seed (the game's
- * 24 words) gives the same key, so the vault key and the board key are one.
+ * 24 words) gives the same key, so the vault key and the yard key are one.
  */
 export function edgenetKey(seed) {
   const keys = ml_dsa44.keygen(seed), kh = sha256(keys.publicKey), te = new TextEncoder()
@@ -48,10 +48,10 @@ export function edgenetKey(seed) {
 }
 
 /** The memo text for a signed order: the prefix, then base64 of order | signature (3,438 characters). */
-export const boardMemo = (order, signature) => PREFIX + toB64(cat(order, signature))
+export const yardMemo = (order, signature) => PREFIX + toB64(cat(order, signature))
 
-/** The order and signature in a board memo, or null if the memo is not one. */
-export function parseBoardMemo(text) {
+/** The order and signature in a yard memo, or null if the memo is not one. */
+export function parseYardMemo(text) {
   const t = String(text || '').replace(/^\[\d+\]\s*/, '')
   if (!t.startsWith(PREFIX)) return null
   try {
@@ -68,22 +68,22 @@ export async function rpc(method, params, url = EDGENET) {
 }
 
 /**
- * Post a signed order to the board, signed only with the player's ML-DSA-44 key on Edgenet.
+ * Post a signed order to the yard, signed only with the player's ML-DSA-44 key on Edgenet.
  * `key` is the game's key object: { keys: { publicKey, secretKey }, addr, bump } (see the game's edgenet.js).
  * The transaction sends 0 lamports to the player's own Edgenet address and carries the memo; about 7.4 KB,
  * under Edgenet's 8,192-byte limit for v2 transactions.
  */
-export async function postToBoard(key, order, signature, url = EDGENET) {
+export async function postToYard(key, order, signature, url = EDGENET) {
   const { value } = await rpc('getLatestBlockhash', [{ commitment: 'confirmed' }], url)
-  const memo = new TextEncoder().encode(boardMemo(order, signature)), transfer = cat(u32(2), new Uint8Array(8))
-  const msg = cat(new Uint8Array([130, 1, 0, 3]), u32(0b1100), unb58(value.blockhash), new Uint8Array([2, 4]), key.addr, new Uint8Array(32), unb58(MEMO_PROGRAM), BOARD,
+  const memo = new TextEncoder().encode(yardMemo(order, signature)), transfer = cat(u32(2), new Uint8Array(8))
+  const msg = cat(new Uint8Array([130, 1, 0, 3]), u32(0b1100), unb58(value.blockhash), new Uint8Array([2, 4]), key.addr, new Uint8Array(32), unb58(MEMO_PROGRAM), YARD,
     u32(1400000), u32(1048576), new Uint8Array([1, 2]), u16(transfer.length), new Uint8Array([2, 0]), u16(memo.length), new Uint8Array([0, 0]), transfer, memo)
   const sig = ml_dsa44.sign(msg, key.keys.secretKey, { context: key.addr })
   const tx = cat(msg, new Uint8Array([1, key.bump]), key.keys.publicKey, sig)
   return rpc('sendTransaction', [toB64(tx), { encoding: 'base64', skipPreflight: true }], url)
 }
 
-/** The memo of one of our own board posts, read from the raw transaction (memo length at byte 184, memo from byte 200). */
+/** The memo of one of our own yard posts, read from the raw transaction (memo length at byte 184, memo from byte 200). */
 async function memoFromTx(sig, url) {
   const r = await rpc('getTransaction', [sig, { encoding: 'base64', maxSupportedTransactionVersion: 2 }], url).catch(() => null)
   if (!r?.transaction?.[0]) return null
@@ -93,13 +93,13 @@ async function memoFromTx(sig, url) {
   return new TextDecoder().decode(tx.subarray(200, 200 + len))
 }
 
-/** The newest orders on the board: [{ tx, time, order, signature }], newest first. */
-export async function readBoard({ url = EDGENET, limit = 200 } = {}) {
-  const sigs = (await rpc('getSignaturesForAddress', [b58(BOARD), { limit }], url)).filter(s => !s.err)
+/** The newest orders in the yard: [{ tx, time, order, signature }], newest first. */
+export async function readYard({ url = EDGENET, limit = 200 } = {}) {
+  const sigs = (await rpc('getSignaturesForAddress', [b58(YARD), { limit }], url)).filter(s => !s.err)
   const out = []
   for (const s of sigs) {
-    let found = parseBoardMemo(s.memo)
-    if (!found && (!s.memo || String(s.memo).includes('brainblox openrelay'))) found = parseBoardMemo(await memoFromTx(s.signature, url))
+    let found = parseYardMemo(s.memo)
+    if (!found && (!s.memo || String(s.memo).includes('brainblox openrelay'))) found = parseYardMemo(await memoFromTx(s.signature, url))
     if (found) out.push({ tx: s.signature, time: s.blockTime || 0, ...found })
   }
   return out
