@@ -5,7 +5,7 @@
   "program": {
     "kind": "programNode",
     "name": "brainbloxOpenrelay",
-    "publicKey": "eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm",
+    "publicKey": "3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743",
     "version": "0.1.0",
     "docs": [
       "Brainblox open relay: post-quantum vaults. Orders are signed offline with ML-DSA-44 (FIPS 204), any relayer brings them on chain, and this program checks the signature before any SOL moves. github.com/anontzi/brainblox-openrelay"
@@ -228,7 +228,7 @@
         "kind": "instructionNode",
         "name": "execute",
         "docs": [
-          "Carries out an order signed with the vault's ML-DSA-44 key: send SOL (kind 1) or close the vault (kind 2). The fee goes to the relayer."
+          "Carries out an order signed with the vault's ML-DSA-44 key: send SOL (kind 1) or close the vault (kind 2). The fee goes to the relayer. A version 2 order can also pay a platform fee and burn a token from the vault's token account; both are signed."
         ],
         "optionalAccountStrategy": "programId",
         "accounts": [
@@ -272,6 +272,76 @@
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Destination"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "platform",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true,
+            "docs": [
+              "Optional: gets the platform fee, as signed in the order."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Platform"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "vaultToken",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true,
+            "docs": [
+              "Optional: the vault's token account the burn comes from."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Vault token account"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "burnMint",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true,
+            "docs": [
+              "Optional: the token the order burns."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Burn token"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "tokenProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true,
+            "docs": [
+              "Optional: Token or Token-2022."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Token program"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "destinationToken",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true,
+            "docs": [
+              "Optional, close only: the destination's own token account for the rest of the token."
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "label": "Destination token account"
             }
           }
         ],
@@ -451,6 +521,56 @@
               "kind": "structFieldDisplayNode",
               "label": "Minimum received",
               "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "orderBurnMint",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Burn token in the order (version 2)",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "burn",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Burn amount (raw token units, version 2)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "orderPlatform",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Platform in the order (version 2)",
+              "skip": "always"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "platformFee",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Platform fee (lamports, version 2)"
             }
           },
           {

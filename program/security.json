@@ -2,7 +2,7 @@
   "name": "Brainblox open relay",
   "logo": "https://brainblox.world/icon-512.png",
   "description": "Post-quantum vaults on Solana. Orders are signed offline with ML-DSA-44 (FIPS 204), any relayer brings them on chain, and this program checks the signature before any SOL moves.",
-  "notification": "Test network. Devnet can be reset.",
+  "notification": "Not audited. One order moves at most 1 SOL. Keep only what you can afford to lose in a vault.",
   "sdk": "https://github.com/anontzi/brainblox-openrelay/tree/main/sdk",
   "project_url": "https://brainblox.world/",
   "contacts": [
