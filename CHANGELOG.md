@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-27
+
+- README: why a swap's route is kept small (v1 transactions are capped at 4,096 bytes and have no lookup tables; the order and signature take about 2.7 KB), SIMD-0742 and our numbers in SIMD discussion #795.
+
 ## 2026-12-26
 
 - The SDK is on npm as `brainblox-openrelay` (0.3.0): one import for everything (`sdk/index.mjs`), or `brainblox-openrelay/order`, `/route`, `/yard` and `/idl.json`. README: how to build your own app on it, and issues and pull requests welcome.

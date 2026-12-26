@@ -43,7 +43,7 @@ A swap order (version 3, kind 4) says what leaves the vault (SOL or USDC, and ho
 
 Into the vault only SOL ⇄ USDC; SOL or USDC can buy any token, sent straight to an address. A vault never holds other tokens, so nothing can be left behind when it closes. If the price moves below the minimum, the order does not run and nothing leaves the vault; it can run later while it has not expired. The bunker prices a swap with Jupiter first (dynamic slippage, at most 3%), then signs it offline, and gives it 10 minutes.
 
-A swap runs inside one v1 transaction (4,096 bytes, no lookup tables inside a program call), so the executor asks Jupiter for a route with few accounts.
+A swap runs inside one v1 transaction (4,096 bytes, and v1 has no address lookup tables), so the executor asks Jupiter for a route with few accounts and asks again with fewer when the transaction is still too large. The order and its ML-DSA-44 signature alone take about 2.7 KB. SIMD-0742 would raise the v1 limit to 8,192 bytes; we shared our mainnet numbers in [SIMD discussion #795](https://github.com/solana-foundation/solana-improvement-documents/discussions/795).
 
 A route can need accounts from the buyer that a vault cannot make itself: Jupiter wants the buyer's own token account for the token bought (even when the result goes to another address), and Pump's PumpSwap and bonding curve charge the buyer for a per-buyer volume account on its first buy. The executor makes those first and pays their small rent, once per vault and token. The vault's own account is made empty and the program requires it to come out of the swap still empty; the volume account only records volume.
 
