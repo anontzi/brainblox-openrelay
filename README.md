@@ -56,7 +56,7 @@ A route can need accounts from the buyer that a vault cannot make itself: Jupite
 | `sdk/yard.mjs` | Post a signed order to the open relay yard on Edgenet, and read the yard |
 | `sdk/route.mjs` | Swap routes for swap orders: Jupiter's Router on mainnet, the test swap program on devnet and in tests |
 | `test-swap/` | A stand-in swap program for tests and devnet (Jupiter does not run there); it can also play a cheating route |
-| `index.html`, `web/` | The open relay page: lists the yard's orders and executes one with a Wallet Standard wallet that signs v1 transactions (Backpack does; wallets that cannot, such as Phantom, show greyed out; the official relayer runs every order nobody takes within 120 seconds) |
+| `index.html`, `web/` | The open relay page: lists the yard's orders and executes one with a Wallet Standard wallet that signs v1 transactions (Backpack and Jupiter Wallet do; wallets that cannot, such as Phantom, show greyed out; the official relayer runs every order nobody takes within 120 seconds) |
 | `relayer/relayer.mjs` | A relayer anyone can run: checks an order, simulates it and sends it as a v1 transaction |
 | `tests/` | Every cheating attempt against the real program in [LiteSVM](https://github.com/LiteSVM/litesvm), cheating swap routes included, and end-to-end runs with the relayer on a local validator |
 | `tools/make-metadata.mjs` | Writes the explorer metadata: a Codama IDL and security.txt |
