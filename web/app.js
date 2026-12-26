@@ -50,7 +50,7 @@ function renderWallet() {
   const box = $('#wallet')
   if (account) { box.innerHTML = `<span class="pill ok">${esc(wallet.name)} · ${short(account.address)}</span><button id="dis" class="ghost">Disconnect</button>`; $('#dis').onclick = () => { wallet = account = null; renderWallet(); render() }; return }
   const list = v1Wallets()
-  if (!list.length) { box.innerHTML = '<span class="pill">No wallet here signs v1 transactions yet. Phantom and Backpack do.</span>'; return }
+  if (!list.length) { box.innerHTML = '<span class="pill">No wallet here signs v1 transactions yet, so this page cannot execute orders from your wallet. Orders still run: our relayer executes any order nobody takes within 120 seconds.</span>'; return }
   box.innerHTML = list.map((w, i) => `<button class="go" data-w="${i}"><img src="${esc(w.icon)}" alt="">Connect ${esc(w.name)}</button>`).join('')
   box.querySelectorAll('[data-w]').forEach(b => b.onclick = async () => {
     const w = list[Number(b.dataset.w)]

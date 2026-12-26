@@ -2,6 +2,7 @@
 
 ## 2026-12-27
 
+- Open relay page: the wallet note no longer says Phantom and Backpack sign v1 transactions (Phantom announces legacy and v0 only); it says orders still run through the official relayer after 120 seconds.
 - Relayer: a path without `/mainnet` or `/devnet` now means mainnet (it meant devnet).
 - Open relay page opens on Mainnet, with the Mainnet tab first; Devnet is only for trying things with test SOL.
 - Relayer: browsers may send the headers Solana's JS client adds (such as `solana-client`), so the open relay page can read mainnet through the RPC pass-through (it showed "Could not read the yard: Failed to fetch").
