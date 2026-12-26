@@ -65,3 +65,16 @@ test('reading the yard falls back to the raw transaction when the memo is cut sh
   assert.equal(list[0].tx, 'sig1')
   assert.deepEqual([...list[0].order], [...order])
 })
+
+test('the yard reads both order versions: 158-byte (first program) and 238-byte (mainnet program) orders', async () => {
+  const { encodeOrder, NETWORK, KIND } = await import('../sdk/order.mjs')
+  const { yardMemo, parseYardMemo } = await import('../sdk/yard.mjs')
+  const base = { network: NETWORK.devnet, program: '11111111111111111111111111111111', vault: '11111111111111111111111111111111', number: 0n, expires: 1n, kind: KIND.sendSol, destination: '11111111111111111111111111111111', amount: 1n, fee: 1n }
+  for (const [version, len] of [[1, 158], [2, 238]]) {
+    const order = encodeOrder({ ...base, version })
+    const p = parseYardMemo(yardMemo(order, new Uint8Array(2420)))
+    assert.equal(p.order.length, len)
+    assert.equal(p.network, 'devnet')
+  }
+  assert.equal(parseYardMemo(yardMemo(new Uint8Array(200), new Uint8Array(2420))), null)
+})

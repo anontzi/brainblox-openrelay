@@ -2,6 +2,12 @@
 
 ## 2026-12-26
 
+- Version 2 of the program, the one for mainnet: an order can name a token (Token or Token-2022) and an amount to burn from the vault's token account, and a platform address and fee in SOL. Both are part of the signed order (238 bytes, ORDER.md), so a relayer can not skip, lower or redirect them. A close that burns also sends the rest of the token to the destination's own token account and closes the vault's token account; its rent goes to whoever brings the close, which pays for the destination's token account when one has to be made. The vault now keeps the sha256 of its key, so the program can sign token moves for it.
+- Version 2 is on devnet for testing at [`92cERu4E3H5kQCdNWaKwNHnBjU327p2EFV6E9ekyapbR`](https://explorer.solana.com/address/92cERu4E3H5kQCdNWaKwNHnBjU327p2EFV6E9ekyapbR?cluster=devnet): a vault made through the relayer with its token account, a send that burned the token, and a close that burned it and closed the vault, all run there. The devnet program everyone uses, [`eyr2uY8w…`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), is unchanged: version 1 orders, no burn.
+- The SDK writes version 1 or 2 orders (`encodeOrder({ version })`) and reads both; the yard and the relayer take both. Tests run version 1 orders against the first program's build and version 2 against the new one, and check that neither runs on the other.
+- Relayer: `BURN_MINT` (or `DEVNET_`/`MAINNET_BURN_MINT`) makes each new vault's token account for that token (the relayer pays its rent) and shows the vault's balance of it; orders that burn get their token accounts added. Transactions may load up to 4 MB of accounts, since a close with a token loads the token programs too.
+- Open relay page: shows what an order burns and adds the token accounts when you execute it.
+
 - One relayer for both networks: `relay.brainblox.world/devnet/...` and `/mainnet/...`, each with its own RPC, program and key (`DEVNET_*` and `MAINNET_*` settings); paths without a network still mean devnet. The yard watcher executes each order on the network signed into it.
 - Yard memos name their network (`brainblox openrelay devnet | …`), so the yard is readable in an explorer; the name must match the signed network byte, and memos without it are still read.
 - Devnet in the bunker: the Network menu next to the Vault on brainblox.world/bunker switches to Solana devnet (test SOL) on the same page, with the same key.

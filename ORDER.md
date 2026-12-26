@@ -1,13 +1,13 @@
 # Order format
 
-An order is 158 bytes. The vault's owner signs exactly these bytes with ML-DSA-44 (FIPS 204, empty context), offline. The program reads the same bytes, checks every field below, and verifies the signature with the key locked in the vault before any lamport moves.
+An order is 238 bytes. The vault's owner signs exactly these bytes with ML-DSA-44 (FIPS 204, empty context), offline. The program reads the same bytes, checks every field below, and verifies the signature with the key locked in the vault before any lamport moves.
 
 All numbers are little-endian.
 
 | Bytes | Field | What the program checks |
 |---|---|---|
 | 0–18 | `"brainblox-openrelay"` | must match |
-| 19 | version, `1` | must match |
+| 19 | version, `2` | must match |
 | 20 | network: `1` devnet, `2` mainnet | must match the network the program was built for |
 | 21–52 | program address | must be this program |
 | 53–84 | vault address | must be the vault account in the instruction |
@@ -18,14 +18,26 @@ All numbers are little-endian.
 | 134–141 | amount, u64 lamports | sent to the destination; must be `0` for a close |
 | 142–149 | relayer fee, u64 lamports | paid to the relayer that brings the order |
 | 150–157 | minimum received, u64 | for swap orders later; signed, but not used by kind `1` |
+| 158–189 | burn token (mint address), or all zeros | the token this order burns from the vault's token account |
+| 190–197 | burn amount, u64 raw token units | burned from the vault's token account; `0` for none (then the mint must be all zeros) |
+| 198–229 | platform address, or all zeros | the app that made the order, paid the platform fee |
+| 230–237 | platform fee, u64 lamports | paid to the platform address; `0` for none (then the address must be all zeros) |
+
+## Burning a token
+
+An order can name a token (Token or Token-2022) and an amount to burn. The relayer then passes the vault's associated token account for that mint, the mint and the token program after the destination (after the platform account, if the order pays one). The program checks that the token account belongs to the vault and holds at least the burn, then burns it with the vault as the signer. The burn is signed like everything else: a relayer can neither skip it nor lower it, and an order that burns can not run without the token accounts.
+
+A close that burns also empties the vault's token account: the burn first, then what is left goes to the destination's own associated token account for that mint (the relayer passes it last, and may make it first in the same transaction), and the vault's token account is closed. Its rent goes to whoever brings the close, which pays for the destination's token account when it has to be made.
+
+Vaults made before version 2 (20,560 bytes, without the key hash) still run orders that burn nothing.
 
 ## The 1 SOL limit
 
-For now one order takes at most 1 SOL out of a vault, amount and relayer fee together. A close order takes at most 1 SOL plus the vault's own rent deposit; a vault holding more is emptied with send orders first. The program refuses anything bigger (error 17). The limit will be raised once the program has been used and reviewed for longer.
+For now one order takes at most 1 SOL out of a vault, amount, relayer fee and platform fee together. A close order takes at most 1 SOL plus the vault's own rent deposit; a vault holding more is emptied with send orders first. The program refuses anything bigger (error 17). The limit will be raised once the program has been used and reviewed for longer.
 
 ## Closing a vault
 
-A close order (kind `2`) sends everything the vault holds, its rent included, to the destination, minus the relayer fee. A 16-byte record stays at the vault address: byte 0 is `2` (closed) and bytes 8–15 hold the next order number. It keeps a tiny rent of its own (about 0.0004 SOL at today's rate).
+A close order (kind `2`) sends everything the vault holds, its rent included, to the destination, minus the relayer fee (and the platform fee, if any). A 16-byte record stays at the vault address: byte 0 is `2` (closed) and bytes 8–15 hold the next order number. It keeps a tiny rent of its own (about 0.0004 SOL at today's rate).
 
 That record is why closing is safe: if the same key opens the vault again later, the order numbers carry on from where they stopped, so no order signed before the close can ever run.
 

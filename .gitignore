@@ -2,3 +2,4 @@ node_modules/
 program/target/
 *-keypair.json
 .DS_Store
+program/target-old/

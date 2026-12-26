@@ -7,14 +7,14 @@ import {
   getTransactionDecoder, getSignatureFromTransaction,
 } from '@solana/kit'
 import { getWallets } from '@wallet-standard/app'
-import { decodeOrder, executeIx, vaultState, NETWORK, KIND } from '../sdk/order.mjs'
+import { decodeOrder, executeIx, vaultState, burnPart, tokenAccountFor, NETWORK, KIND } from '../sdk/order.mjs'
 import { readYard, EDGENET } from '../sdk/yard.mjs'
 import { NETWORKS } from './config.js'
 
 const $ = s => document.querySelector(s)
 const q = new URLSearchParams(location.search)
 const SOL = 1e9
-const ERRORS = { 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'already done, or not its turn yet', 13: 'expired', 14: 'bad signature', 15: 'not enough SOL in the vault', 16: 'bad order', 17: 'too big: at most 1 SOL per order for now (a close: 1 SOL plus the vault rent, so send some out first)' }
+const ERRORS = { 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'already done, or not its turn yet', 13: 'expired', 14: 'bad signature', 15: 'not enough SOL in the vault', 16: 'bad order', 18: 'wrong token accounts', 19: 'the vault holds fewer tokens than this order burns', 17: 'too big: at most 1 SOL per order for now (a close: 1 SOL plus the vault rent, so send some out first)' }
 
 let net = q.get('network') in NETWORKS ? q.get('network') : 'devnet'
 const yardUrl = q.get('yard') || EDGENET
@@ -79,6 +79,12 @@ async function load() {
       const { value } = await rpc().getMultipleAccounts(vaults.slice(i, i + 100).map(address), { encoding: 'base64' }).send()
       value.forEach((a, k) => state[vaults[i + k]] = { ...vaultState(a ? Uint8Array.from(atob(a.data[0]), ch => ch.charCodeAt(0)) : null), lamports: BigInt(a?.lamports ?? 0) })
     }
+    // the tokens orders burn: who owns each mint (Token or Token-2022) and its decimals, for showing and executing
+    const mints = [...new Set(mine.filter(m => m.o.burn > 0n).map(m => m.o.burnMint))]
+    if (mints.length) {
+      const { value } = await rpc().getMultipleAccounts(mints.map(address), { encoding: 'base64' }).send()
+      value.forEach((a, k) => a && (tokens[mints[k]] = { program: a.owner, decimals: Uint8Array.from(atob(a.data[0]), ch => ch.charCodeAt(0))[44] }))
+    }
     const now = BigInt(Math.floor(Date.now() / 1000))
     orders = mine.map(m => {
       const v = state[m.o.vault]
@@ -91,6 +97,9 @@ async function load() {
     render()
   } catch (e) { $('#list').innerHTML = `<p class="bad">Could not read the yard: ${esc(e.message)}</p>` }
 }
+
+const tokens = {}
+const burnText = o => { const t = tokens[o.burnMint]; return `burns ${t ? (Number(o.burn) / 10 ** t.decimals).toLocaleString('en') : o.burn} of <a href="${link('address', o.burnMint)}" target="_blank" rel="noopener">${short(o.burnMint)}</a>` }
 
 const LABEL = { ready: 'Ready', waiting: 'Waiting for an earlier order', done: 'Executed', expired: 'Expired', 'no vault': 'Vault not found' }
 const PENDING = new Set(['ready', 'waiting'])
@@ -107,7 +116,7 @@ function render() {
     const o = m.o, what = o.kind === KIND.closeVault ? `Close vault, send everything (${sol(m.size)} SOL)` : `Send ${sol(o.amount)} SOL`
     const btn = m.status === 'ready' ? `<button class="go exec" data-id="${o.vault}:${o.number}" ${account && !busy ? '' : 'disabled'}>${account ? `Execute, earn ${sol(o.fee)} SOL` : 'Connect a wallet to execute'}</button>` : ''
     return `<div class="card ${m.status}"><div class="top"><b>${what}</b><span class="tag ${m.status}">${LABEL[m.status]}</span></div>
-      <div class="facts"><span>to <a href="${link('address', o.destination)}" target="_blank" rel="noopener">${short(o.destination)}</a></span><span>vault <a href="${link('address', o.vault)}" target="_blank" rel="noopener">${short(o.vault)}</a></span><span>order #${o.number}</span><span>fee ${sol(o.fee)} SOL</span><span>${m.status === 'done' ? 'executed' : until(o.expires)}</span></div>
+      <div class="facts"><span>to <a href="${link('address', o.destination)}" target="_blank" rel="noopener">${short(o.destination)}</a></span><span>vault <a href="${link('address', o.vault)}" target="_blank" rel="noopener">${short(o.vault)}</a></span><span>order #${o.number}</span><span>fee ${sol(o.fee)} SOL</span>${o.burn > 0n ? `<span>${burnText(o)}</span>` : ''}<span>${m.status === 'done' ? 'executed' : until(o.expires)}</span></div>
       ${m.big && PENDING.has(m.status) ? '<p class="big">This vault holds more than 1 SOL. The program is not audited yet: its owner should keep at most 1 SOL in it.</p>' : ''}
       <div class="act">${btn}<span class="res" id="r-${o.vault}-${o.number}"></span></div></div>`
   }
@@ -124,14 +133,23 @@ async function execute(m, btn) {
   const say = (t, cls = '') => res.innerHTML = `<span class="${cls}">${t}</span>`
   try {
     const c = cfg(), me = address(account.address)
-    const ix = executeIx({ program: address(c.program), relayer: { address: me }, vault: address(m.o.vault), destination: address(m.o.destination), order: m.order, signature: m.signature })
+    // an order that burns a token also needs the vault's token account (and, for a close with tokens left, the destination's)
+    let part = { token: null, pre: [] }
+    if (m.o.burn > 0n) {
+      const tokenProgram = tokens[m.o.burnMint]?.program
+      if (!tokenProgram) throw new Error('could not read the token this order burns')
+      const held = await rpc().getTokenAccountBalance(await tokenAccountFor(m.o.vault, m.o.burnMint, tokenProgram)).send().then(r => BigInt(r.value.amount), () => 0n)
+      if (held < m.o.burn) throw new Error('the vault holds fewer tokens than this order burns: its owner has to top it up')
+      part = await burnPart({ order: m.o, tokenProgram, vaultTokens: held, payer: { address: me } })
+    }
+    const ix = executeIx({ program: address(c.program), relayer: { address: me }, vault: address(m.o.vault), destination: address(m.o.destination), order: m.order, signature: m.signature, token: part.token })
     const { value: blockhash } = await rpc().getLatestBlockhash().send()
     const msg = pipe(
       createTransactionMessage({ version: 1 }),
       x => setTransactionMessageFeePayer(me, x),
       x => setTransactionMessageLifetimeUsingBlockhash(blockhash, x),
-      x => setTransactionMessageConfig({ computeUnitLimit: 600_000, loadedAccountsDataSizeLimit: 1024 * 1024 }, x),
-      x => appendTransactionMessageInstructions([ix], x),
+      x => setTransactionMessageConfig({ computeUnitLimit: 600_000, loadedAccountsDataSizeLimit: 4 * 1024 * 1024 }, x),
+      x => appendTransactionMessageInstructions([...part.pre, ix], x),
     )
     const unsigned = compileTransaction(msg)
     say('Checking the order…')

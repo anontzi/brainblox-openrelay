@@ -18,6 +18,7 @@ mainnet = []
 [dependencies]
 pinocchio = "0.9"
 pinocchio-system = "0.3"
+pinocchio-pubkey = "0.3"
 solana-ml-dsa = { git = "https://github.com/blueshift-gg/solana-ml-dsa", rev = "ffbadd4c42d4f22def26374c0854a7f72a514dc1" }
 solana-security-txt = "1"
 

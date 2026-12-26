@@ -6,17 +6,26 @@ Work in progress, **not audited**. Keep at most 1 SOL in a vault for now. See [S
 
 **Live on devnet:** program [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), with its IDL and security.txt published on chain. Open relay page: [anontzi.github.io/brainblox-openrelay](https://anontzi.github.io/brainblox-openrelay/).
 
+**Two programs on devnet:**
+
+| Program | Orders | What it is for |
+|---|---|---|
+| [`eyr2uY8w…`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet) | version 1 (158 bytes) | The devnet program for everyone. The Brainblox app, the open relay page and the official relayer's `/devnet` path use it. It sends and closes SOL; nothing is burned. |
+| [`92cERu4E…`](https://explorer.solana.com/address/92cERu4E3H5kQCdNWaKwNHnBjU327p2EFV6E9ekyapbR?cluster=devnet) | version 2 (238 bytes) | The program that goes to mainnet, on devnet for testing. Orders can also burn a token from the vault and pay a platform fee, both signed. |
+
+The SDK writes either version (`encodeOrder({ version })`) and reads both; the yard and the relayer take both.
+
 
 **Use it on devnet:** in the [Brainblox bunker](https://brainblox.world/bunker?net=devnet), pick **Devnet** in the Network menu next to the Vault, then make your vault, send and close with test SOL. Execute other people's signed orders on the [open relay page](https://brainblox.world/openrelay). The mainnet Vault is coming soon on the same page. The official relayer runs at `https://relay.brainblox.world`, with `/devnet` and `/mainnet` paths for each network. It also watches the yard: an order nobody has executed within 120 seconds is executed by the official relayer, so every order runs even when no one else is around.
 ## How it works
 
 1. **Make a vault once.** The vault is an account owned by the program, at the address `["vault", sha256(your ML-DSA-44 public key)]`. Your public key is locked into it and can never change. Its rent deposit is about 0.053 SOL at today's rate; you get it back when you close the vault. Anyone can pay it, and if you send SOL to the address first, the vault is paid from that.
 2. **Fund it once,** from any wallet or straight from an exchange. SOL sent to the address before the vault exists is kept.
-3. **Sign orders offline.** An order says how much to send, where, the relayer's fee, its order number and when it expires ([ORDER.md](ORDER.md)). A close order takes everything out, the vault's rent included.
+3. **Sign orders offline.** An order says how much to send, where, the relayer's fee, its order number and when it expires ([ORDER.md](ORDER.md)). A close order takes everything out, the vault's rent included. A version 2 order can also burn a token from the vault's token account and pay a platform fee in SOL; both are signed, so a relayer can not skip or change them.
 4. **Send it, two ways.** Hand it to a relayer for a fast landing, or post it on the **open relay yard** (a public yard on Solana Edgenet, posted with your own ML-DSA key, no server in between), where anyone can execute it from the [open relay page](index.html) with their own wallet and earn its fee. The same order can go both ways; the first one in runs and the other is refused.
 5. **Whoever sends it is paid.** The relayer or executor pays Solana's Ed25519 transaction fee and gets the fee written in the order. Solana's native ML-DSA (SIMD-0759) is expected on mainnet in Feb 2027; until then this is how an ML-DSA key moves funds.
 
-For now an order takes at most **1 SOL** (amount and fee together); a close takes at most 1 SOL plus the vault's rent. The program refuses more.
+For now an order takes at most **1 SOL** (amount and fees together); a close takes at most 1 SOL plus the vault's rent. The program refuses more. A fuller vault is emptied with send orders first, signed together with the close, so nothing is ever left behind. The fee is whatever the app writes in the order; the program pays it to whoever sends the order.
 
 The program refuses an order that was changed, used before, expired, made for another vault, program or network, or signed by any key other than the vault's. A relayer can only choose not to send it, and anyone else can.
 
@@ -39,6 +48,7 @@ The program refuses an order that was changed, used before, expired, made for an
 | | |
 |---|---|
 | Program: vaults, order numbers, expiry, send SOL, close the vault, relayer fee | done, tested locally |
+| Version 2: token burn (Token and Token-2022) and platform fee per order | done, tested locally and on devnet ([`92cERu4E…`](https://explorer.solana.com/address/92cERu4E3H5kQCdNWaKwNHnBjU327p2EFV6E9ekyapbR?cluster=devnet)) |
 | One order with its ML-DSA-44 check | about 275,000 compute units; making a vault about 1.1 million |
 | Relayer | done, tested end to end on a local validator |
 | Open relay yard and page | done; the page tested end to end in a browser with a test wallet on a local validator |
@@ -46,7 +56,7 @@ The program refuses an order that was changed, used before, expired, made for an
 | Devnet deploy | done: [`eyr2uY8w…`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), IDL and security.txt published |
 | Live run on devnet and Edgenet | done: a vault made through the relayer, orders sent by the relayer, an order posted in the real Edgenet yard and executed from the page ([example](https://explorer.solana.com/tx/4ZJe1UTuQ3bVgd9J7insQ3A8zKjtsSdxTo4oAbjNtbD8pGFmNj4Q7Unxyisf6cfNvEMRjDbr2Vc98t24TeCSs2sN?cluster=devnet)) |
 | Signing orders from the game's bunker | after that |
-| Mainnet | after devnet |
+| Mainnet (version 2) | deploying now |
 | Tokens and swaps (with "minimum received") | later |
 
 ## Build and test

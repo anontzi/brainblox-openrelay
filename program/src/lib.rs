@@ -16,7 +16,10 @@
 //!   Once the vault is full size, prepares the key into it. Only the key whose sha256 made the address
 //!   fits, and once locked it can never change.
 //! - 1 Execute      accounts: [relayer (signer, writable), vault (writable), destination (writable)]
-//!                  data: 1 | order (158 bytes, see ORDER.md) | ML-DSA-44 signature over the order (2,420 bytes)
+//!                  when the order pays a platform fee, then: [platform account (writable)]
+//!                  when the order burns a token, then: [vault token account (writable), mint (writable), token program]
+//!                  and for a close with tokens left: [destination's token account (writable)]
+//!                  data: 1 | order (238 bytes, see ORDER.md) | ML-DSA-44 signature over the order (2,420 bytes)
 //!   Refuses the order unless: it names this program, this network and this vault; its number is the
 //!   vault's next order number; it has not expired; the destination account is the one in the order;
 //!   and the signature verifies with the vault's key. Then it moves the amount to the destination and
@@ -24,11 +27,19 @@
 //!   A close order (kind 2) sends everything to the destination instead and leaves a 16-byte record
 //!   with the next order number; opening the vault again with the same key carries that number on.
 //!   For now an order takes at most 1 SOL (amount and fee together); a close takes at most 1 SOL plus the vault's rent.
+//!   An order can also pay a platform fee in SOL to an address it names (the app the order was made in),
+//!   signed like the relayer fee.
+//!   An order can also name a token and an amount to burn from the vault's token account (Token or Token-2022),
+//!   signed like everything else, so nobody can skip it or change it. A close burns that amount, then sends
+//!   what is left of the token to the destination's own token account and closes the vault's token account;
+//!   that account's rent goes to whoever brings the close (it pays for the destination's token account when
+//!   one has to be made first).
 #![no_std]
 
 use pinocchio::{
     account_info::AccountInfo,
-    instruction::{Seed, Signer},
+    cpi::invoke_signed,
+    instruction::{AccountMeta, Instruction, Seed, Signer},
     log::sol_log,
     no_allocator, nostd_panic_handler, program_entrypoint,
     program_error::ProgramError,
@@ -39,7 +50,7 @@ use pinocchio::{
 use pinocchio_system::instructions::{Allocate, Assign, CreateAccount, Transfer};
 use solana_ml_dsa::ml_dsa_44::{PreparedVerifyingKey, Signature, VerifyingKey, PUBLIC_KEY_LEN, SIGNATURE_LEN};
 
-program_entrypoint!(process, 4);
+program_entrypoint!(process, 8);
 
 // Read by explorers and by `solana-verify`; the same facts are published with the Program Metadata program.
 solana_security_txt::security_txt! {
@@ -56,14 +67,14 @@ nostd_panic_handler!();
 
 /// The first bytes of every order.
 pub const DOMAIN: &[u8; 19] = b"brainblox-openrelay";
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
 /// 1 = devnet, 2 = mainnet. Built in, and part of every signed order.
 #[cfg(feature = "mainnet")]
 pub const NETWORK: u8 = 2;
 #[cfg(not(feature = "mainnet"))]
 pub const NETWORK: u8 = 1;
 
-pub const ORDER_LEN: usize = 158;
+pub const ORDER_LEN: usize = 238;
 /// Order kind 1: send `amount` SOL from the vault to the destination.
 pub const KIND_SEND_SOL: u8 = 1;
 /// Order kind 2: close the vault. Everything it holds, its rent included, goes to the destination
@@ -78,11 +89,19 @@ const CLOSED: u8 = 2;
 pub const MAX_PER_ORDER: u64 = 1_000_000_000;
 
 const PREPARED: usize = PreparedVerifyingKey::<false>::BYTE_LEN;
-/// Vault data: prepared key | state (1 = ready) | bump | 6 spare bytes | next order number (u64 LE).
-pub const VAULT_LEN: usize = PREPARED + 16;
-const STATE: usize = PREPARED;
-const BUMP: usize = PREPARED + 1;
-const NEXT: usize = PREPARED + 8;
+/// Vault data: prepared key | sha256(public key) | state (1 = ready) | bump | 6 spare bytes | next order number (u64 LE).
+pub const VAULT_LEN: usize = PREPARED + 48;
+const HASH: usize = PREPARED;
+const STATE: usize = PREPARED + 32;
+const BUMP: usize = PREPARED + 33;
+const NEXT: usize = PREPARED + 40;
+/// Vaults made before the token burn have no key hash: prepared key | state | bump | 6 spare | next. They still
+/// run orders that burn nothing; an order that burns needs a vault made since.
+const OLD_VAULT_LEN: usize = PREPARED + 16;
+
+/// The two token programs a burn can go through.
+const TOKEN_PROGRAM: Pubkey = pinocchio_pubkey::pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+const TOKEN_2022_PROGRAM: Pubkey = pinocchio_pubkey::pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 
 #[repr(u32)]
 enum Fail {
@@ -103,6 +122,8 @@ enum Fail {
     NotEnoughFunds,
     BadOrder,
     TooBig,
+    BadTokenAccounts,
+    NotEnoughTokens,
 }
 impl From<Fail> for ProgramError {
     fn from(f: Fail) -> Self {
@@ -145,7 +166,8 @@ fn grow_vault(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pro
         GROW_STEP
     } else {
         let len = vault.data_len();
-        if len >= VAULT_LEN || vault.try_borrow_data()?.get(STATE).copied().unwrap_or(0) == 1 {
+        let open = len >= 16 && vault.try_borrow_data()?[len - 16] == 1 && (len == VAULT_LEN || len == OLD_VAULT_LEN);
+        if len >= VAULT_LEN || open || vault.try_borrow_data()?.get(STATE).copied().unwrap_or(0) == 1 {
             return Err(Fail::VaultExists.into());
         }
         let next = (len + GROW_STEP).min(VAULT_LEN);
@@ -180,6 +202,7 @@ fn lock_vault(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pro
     let key = VerifyingKey::<false>::ref_from_bytes(public_key).map_err(|_| Fail::BadInstruction)?;
     let prepared = PreparedVerifyingKey::<false>::mut_from_bytes(&mut bytes[..PREPARED]).map_err(|_| Fail::NotAVault)?;
     key.prepare_into(prepared);
+    bytes[HASH..HASH + 32].copy_from_slice(&hash);
     bytes[STATE] = 1;
     bytes[BUMP] = data[0];
     bytes[NEXT..NEXT + 8].copy_from_slice(&next.to_le_bytes());
@@ -196,7 +219,7 @@ fn check_address(program_id: &Pubkey, vault: &AccountInfo, hash: &[u8], bump: u8
 }
 
 fn execute(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> ProgramResult {
-    let [relayer, vault, destination, ..] = accounts else { return Err(Fail::BadAccounts.into()) };
+    let [relayer, vault, destination, rest @ ..] = accounts else { return Err(Fail::BadAccounts.into()) };
     if data.len() != ORDER_LEN + SIGNATURE_LEN {
         return Err(Fail::BadInstruction.into());
     }
@@ -233,16 +256,44 @@ fn execute(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
     if kind == KIND_CLOSE && amount != 0 {
         return Err(Fail::BadOrder.into());
     }
+    let burn_mint = &order[158..190];
+    let burn = u64_at(order, 190);
+    if burn == 0 && burn_mint.iter().any(|&x| x != 0) {
+        return Err(Fail::BadOrder.into());
+    }
+    let platform_key = &order[198..230];
+    let platform_fee = u64_at(order, 230);
+    if platform_fee == 0 && platform_key.iter().any(|&x| x != 0) {
+        return Err(Fail::BadOrder.into());
+    }
+    let (platform, rest) = if platform_fee > 0 {
+        let [p, more @ ..] = rest else { return Err(Fail::BadAccounts.into()) };
+        if p.key().as_ref() != platform_key || !p.is_writable() {
+            return Err(Fail::WrongDestination.into());
+        }
+        (Some(p), more)
+    } else {
+        (None, rest)
+    };
+    let fees = fee.checked_add(platform_fee).ok_or(Fail::NotEnoughFunds)?;
 
-    if !vault.is_owned_by(program_id) || vault.data_len() != VAULT_LEN {
+    let len = vault.data_len();
+    if !vault.is_owned_by(program_id) || (len != VAULT_LEN && len != OLD_VAULT_LEN) {
         return Err(Fail::NotAVault.into());
     }
+    if burn > 0 && len != VAULT_LEN {
+        return Err(Fail::BadTokenAccounts.into());
+    }
+    // The header is the last 16 bytes in both layouts: state | bump | 6 spare | next order number.
+    let (state_at, bump_at, next_at) = (len - 16, len - 15, len - 8);
+    let mut hash = [0u8; 32];
+    let bump;
     {
         let mut bytes = vault.try_borrow_mut_data()?;
-        if bytes[STATE] != 1 {
+        if bytes[state_at] != 1 {
             return Err(Fail::NotAVault.into());
         }
-        if number != u64_at(&bytes, NEXT) {
+        if number != u64_at(&bytes, next_at) {
             return Err(Fail::WrongOrderNumber.into());
         }
         if Clock::get()?.unix_timestamp > expires {
@@ -251,46 +302,122 @@ fn execute(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
         let prepared = PreparedVerifyingKey::<false>::ref_from_bytes(&bytes[..PREPARED]).map_err(|_| Fail::NotAVault)?;
         let signature = Signature::ref_from_bytes(signature).map_err(|_| Fail::BadInstruction)?;
         prepared.verify(order, signature).map_err(|_| Fail::BadSignature)?;
+        if len == VAULT_LEN {
+            hash.copy_from_slice(&bytes[HASH..HASH + 32]);
+        }
+        bump = bytes[bump_at];
         // Used up: the same order can never run again.
-        bytes[NEXT..NEXT + 8].copy_from_slice(&(number + 1).to_le_bytes());
+        bytes[next_at..next_at + 8].copy_from_slice(&(number + 1).to_le_bytes());
+    }
+
+    // The token part first (it needs the vault's full data for its signer seeds), then the SOL.
+    if burn > 0 {
+        let [vault_token, mint, token_program, more @ ..] = rest else { return Err(Fail::BadTokenAccounts.into()) };
+        let tp = token_program.key();
+        if (*tp != TOKEN_PROGRAM && *tp != TOKEN_2022_PROGRAM) || mint.key().as_ref() != burn_mint {
+            return Err(Fail::BadTokenAccounts.into());
+        }
+        let held = token_account(vault_token, tp, mint.key(), vault.key())?;
+        if held < burn {
+            return Err(Fail::NotEnoughTokens.into());
+        }
+        let bump_b = [bump];
+        let seeds = [Seed::from(b"vault"), Seed::from(&hash), Seed::from(&bump_b)];
+        let signer = [Signer::from(&seeds)];
+        token_burn(token_program, vault_token, mint, vault, burn, &signer)?;
         if kind == KIND_CLOSE {
-            bytes[0] = CLOSED;
-            bytes[1..8].fill(0);
-            bytes[8..16].copy_from_slice(&(number + 1).to_le_bytes());
+            let left = held - burn;
+            if left > 0 {
+                let dest_token = more.first().ok_or(Fail::BadTokenAccounts)?;
+                token_account(dest_token, tp, mint.key(), destination.key())?;
+                let decimals = mint.try_borrow_data()?.get(44).copied().ok_or(Fail::BadTokenAccounts)?;
+                token_transfer(token_program, vault_token, mint, dest_token, vault, left, decimals, &signer)?;
+            }
+            // The token account's rent goes to whoever brings the close: it pays for the
+            // destination's token account when that has to be made in the same transaction.
+            token_close(token_program, vault_token, relayer, vault, &signer)?;
         }
     }
 
     if kind == KIND_CLOSE {
+        {
+            let mut bytes = vault.try_borrow_mut_data()?;
+            bytes[0] = CLOSED;
+            bytes[1..8].fill(0);
+            bytes[8..16].copy_from_slice(&(number + 1).to_le_bytes());
+        }
         let rent = Rent::get()?;
         // a close takes everything out: at most 1 SOL plus the vault's own rent deposit
         let out = vault.lamports().saturating_sub(rent.minimum_balance(CLOSED_LEN));
-        if out > MAX_PER_ORDER + rent.minimum_balance(VAULT_LEN) {
+        if out > MAX_PER_ORDER + rent.minimum_balance(len) {
             return Err(Fail::TooBig.into());
         }
-        if out < fee {
+        if out < fees {
             return Err(Fail::NotEnoughFunds.into());
         }
         vault.resize(CLOSED_LEN)?;
         *vault.try_borrow_mut_lamports()? -= out;
-        *destination.try_borrow_mut_lamports()? += out - fee;
+        *destination.try_borrow_mut_lamports()? += out - fees;
         *relayer.try_borrow_mut_lamports()? += fee;
+        if let Some(p) = platform {
+            *p.try_borrow_mut_lamports()? += platform_fee;
+        }
         sol_log("openrelay | vault closed, everything sent");
         return Ok(());
     }
 
-    let total = amount.checked_add(fee).ok_or(Fail::NotEnoughFunds)?;
+    let total = amount.checked_add(fees).ok_or(Fail::NotEnoughFunds)?;
     if total > MAX_PER_ORDER {
         return Err(Fail::TooBig.into());
     }
-    let keep = Rent::get()?.minimum_balance(VAULT_LEN);
+    let keep = Rent::get()?.minimum_balance(len);
     if vault.lamports().saturating_sub(keep) < total {
         return Err(Fail::NotEnoughFunds.into());
     }
     *vault.try_borrow_mut_lamports()? -= total;
     *destination.try_borrow_mut_lamports()? += amount;
     *relayer.try_borrow_mut_lamports()? += fee;
+    if let Some(p) = platform {
+        *p.try_borrow_mut_lamports()? += platform_fee;
+    }
     sol_log("openrelay | order carried out");
     Ok(())
+}
+
+/// Checks a token account (owned by the token program, for this mint and owner) and returns its balance.
+fn token_account(acc: &AccountInfo, token_program: &Pubkey, mint: &Pubkey, owner: &Pubkey) -> Result<u64, ProgramError> {
+    if !acc.is_owned_by(token_program) || !acc.is_writable() {
+        return Err(Fail::BadTokenAccounts.into());
+    }
+    let d = acc.try_borrow_data()?;
+    if d.len() < 165 || &d[0..32] != mint.as_ref() || &d[32..64] != owner.as_ref() {
+        return Err(Fail::BadTokenAccounts.into());
+    }
+    Ok(u64_at(&d, 64))
+}
+
+fn token_burn(tp: &AccountInfo, account: &AccountInfo, mint: &AccountInfo, authority: &AccountInfo, amount: u64, signer: &[Signer]) -> ProgramResult {
+    let mut data = [0u8; 9];
+    data[0] = 8; // Burn
+    data[1..9].copy_from_slice(&amount.to_le_bytes());
+    let metas = [AccountMeta::writable(account.key()), AccountMeta::writable(mint.key()), AccountMeta::readonly_signer(authority.key())];
+    invoke_signed(&Instruction { program_id: tp.key(), data: &data, accounts: &metas }, &[account, mint, authority], signer)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn token_transfer(tp: &AccountInfo, from: &AccountInfo, mint: &AccountInfo, to: &AccountInfo, authority: &AccountInfo, amount: u64, decimals: u8, signer: &[Signer]) -> ProgramResult {
+    let mut data = [0u8; 10];
+    data[0] = 12; // TransferChecked
+    data[1..9].copy_from_slice(&amount.to_le_bytes());
+    data[9] = decimals;
+    let metas = [AccountMeta::writable(from.key()), AccountMeta::readonly(mint.key()), AccountMeta::writable(to.key()), AccountMeta::readonly_signer(authority.key())];
+    invoke_signed(&Instruction { program_id: tp.key(), data: &data, accounts: &metas }, &[from, mint, to, authority], signer)
+}
+
+fn token_close(tp: &AccountInfo, account: &AccountInfo, to: &AccountInfo, authority: &AccountInfo, signer: &[Signer]) -> ProgramResult {
+    let data = [9u8]; // CloseAccount
+    let metas = [AccountMeta::writable(account.key()), AccountMeta::writable(to.key()), AccountMeta::readonly_signer(authority.key())];
+    invoke_signed(&Instruction { program_id: tp.key(), data: &data, accounts: &metas }, &[account, to, authority], signer)
 }
 
 fn u64_at(b: &[u8], at: usize) -> u64 {

@@ -5,7 +5,7 @@
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { ed25519 } from '@noble/curves/ed25519.js'
-import { ORDER_LEN, SIGNATURE_LEN } from './order.mjs'
+import { ORDER_LENS, SIGNATURE_LEN } from './order.mjs'
 
 export const EDGENET = 'https://edgenet.solana.com'
 export const MEMO_PROGRAM = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'
@@ -63,9 +63,10 @@ export function parseYardMemo(text) {
   if (!m) return null
   try {
     const b = fromB64(t.slice(m[0].length))
-    if (b.length !== ORDER_LEN + SIGNATURE_LEN) return null
+    const len = b.length - SIGNATURE_LEN   // a version 1 (158) or version 2 (238) order, then its signature
+    if (len !== ORDER_LENS[1] && len !== ORDER_LENS[2]) return null
     if (m[1] && NET_NAMES[b[20]] !== m[1]) return null   // the name must match the signed network byte
-    return { order: b.subarray(0, ORDER_LEN), signature: b.subarray(ORDER_LEN), network: NET_NAMES[b[20]] || null }
+    return { order: b.subarray(0, len), signature: b.subarray(len), network: NET_NAMES[b[20]] || null }
   } catch { return null }
 }
 
