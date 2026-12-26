@@ -81,6 +81,29 @@ A route can need accounts from the buyer that a vault cannot make itself: Jupite
 | Mainnet (version 3) | live: [`3Uf6QVa2…`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743), verified build from this repo, IDL and security.txt published |
 | Other tokens kept in a vault | later |
 
+## Build your own app
+
+The SDK is on npm, so you can build your own wallet, bot or app on BloxVault without cloning this repo:
+
+```sh
+npm install brainblox-openrelay
+```
+
+```js
+import { edgenetKey, vaultFor, encodeOrder, signOrder, postToYard, NETWORK, KIND } from 'brainblox-openrelay'
+
+const key = edgenetKey(seed)                       // 32-byte seed: the same key as the game and the bunker
+const { vault } = await vaultFor(PROGRAM, key.keys.publicKey)
+const order = encodeOrder({ network: NETWORK.mainnet, program: PROGRAM, vault, number, expires,
+  kind: KIND.sendSol, destination, amount, fee })
+const signature = signOrder(order, key.keys.secretKey) // offline
+await postToYard(key, order, signature)            // anyone can execute it now
+```
+
+Parts can be imported on their own: `brainblox-openrelay/order`, `/route` (swap routes through Jupiter), `/yard` (the open relay yard on Edgenet), and `brainblox-openrelay/idl.json`. Every byte of an order is in [ORDER.md](ORDER.md). Node 20 or newer, or any bundler.
+
+Issues and pull requests are welcome: a bug, a missing helper, a relayer that runs somewhere else, an app built on top. Open an [issue](https://github.com/anontzi/brainblox-openrelay/issues) or send a PR.
+
 ## Build and test
 
 You need Rust, the Solana CLI (for `cargo build-sbf`) and Node 22.

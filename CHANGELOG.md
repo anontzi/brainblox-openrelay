@@ -2,6 +2,9 @@
 
 ## 2026-12-26
 
+- The SDK is on npm as `brainblox-openrelay` (0.3.0): one import for everything (`sdk/index.mjs`), or `brainblox-openrelay/order`, `/route`, `/yard` and `/idl.json`. README: how to build your own app on it, and issues and pull requests welcome.
+- Open relay page: the mainnet Vault is live in the bunker; devnet stays for test SOL.
+
 - Swaps to a token the vault never held, and swaps through Pump (PumpSwap and the pump.fun bonding curve), now run. Jupiter wants the buyer's own token account for the token bought, even when the result goes to another address, and failed with InvalidTokenAccount (6025) when the vault had none; Pump makes a per-buyer volume account on the first buy and charges the buyer, which a vault cannot pay ("`from` must not carry data"). The relayer and the open relay page make both first, paid by the executor (`buyerAccountIxs` in `sdk/route.mjs`). The vault's account is made empty and the program already requires it to stay empty. No program change.
 
 - Program: a swap route may pass through the vault's other token accounts, as Jupiter's multi-hop routes do (they use the vault's USDC account as a stop between hops), as long as each comes out holding exactly the same, still the vault's, with no delegate or close authority; at most four. Before, any such account in the route was refused, so Jupiter's split routes failed on mainnet. The destination's own token account is no longer checked for a delegate: only the vault's are. The test swap program can now play a multi-hop route and one that takes from a stop.
