@@ -6,6 +6,8 @@ Work in progress, **not audited**. Keep at most 1 SOL in a vault for now. See [S
 
 **Live on devnet:** program [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), with its IDL and security.txt published on chain. Open relay page: [anontzi.github.io/brainblox-openrelay](https://anontzi.github.io/brainblox-openrelay/).
 
+**Live on mainnet:** program [`3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743) (version 2), a verified build of commit `d23bf79` ([verification](https://verify.osec.io/status/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743)), with its IDL and security.txt published on chain. The upgrade authority is the team's deployer wallet.
+
 **Two programs on devnet:**
 
 | Program | Orders | What it is for |
@@ -56,7 +58,7 @@ The program refuses an order that was changed, used before, expired, made for an
 | Devnet deploy | done: [`eyr2uY8w…`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), IDL and security.txt published |
 | Live run on devnet and Edgenet | done: a vault made through the relayer, orders sent by the relayer, an order posted in the real Edgenet yard and executed from the page ([example](https://explorer.solana.com/tx/4ZJe1UTuQ3bVgd9J7insQ3A8zKjtsSdxTo4oAbjNtbD8pGFmNj4Q7Unxyisf6cfNvEMRjDbr2Vc98t24TeCSs2sN?cluster=devnet)) |
 | Signing orders from the game's bunker | after that |
-| Mainnet (version 2) | deploying now |
+| Mainnet (version 2) | live: [`3Uf6QVa2…`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743), verified build from this repo, IDL and security.txt published |
 | Tokens and swaps (with "minimum received") | later |
 
 ## Build and test

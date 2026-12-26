@@ -56,6 +56,9 @@ npm run build:web
 
 ## 4. Mainnet, with a verified build
 
+Live at [`3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743). What worked on an Apple Silicon Mac (Docker Desktop with the Apple Virtualization framework and Rosetta turned on; without Rosetta the x86 build image crashes): `solana-verify build --arch v3 --base-image solanafoundation/solana-verifiable-build:4.2.0 --library-name brainblox_openrelay "$PWD/program" -- --features mainnet`, a full path to `program`, and `--arch` as a `solana-verify` option rather than a cargo argument. Newer `solana-verify` versions replace `--remote` with two steps: `verify-from-repo` without `--remote` (it uploads the verification record with the upgrade authority), then `solana-verify remote submit-job --program-id <id> --uploader <authority>`. The program-metadata CLI takes `--rpc` and `--keypair` before `write`.
+
+
 A verified build lets anyone check that the program on chain was built from this repo at a given commit. Build it in Docker with `solana-verify`, and deploy that exact file:
 
 ```sh

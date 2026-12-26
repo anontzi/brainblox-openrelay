@@ -2,5 +2,5 @@
 // For testing, the page also takes ?network=, ?rpc=, ?program= and ?yard= (an Edgenet RPC URL) in its address.
 export const NETWORKS = {
   devnet: { label: 'Devnet', rpc: 'https://api.devnet.solana.com', program: 'eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm', chain: 'solana:devnet', explorer: '?cluster=devnet' },
-  mainnet: { label: 'Mainnet', rpc: 'https://api.mainnet-beta.solana.com', program: '', chain: 'solana:mainnet', explorer: '' },
+  mainnet: { label: 'Mainnet', rpc: 'https://api.mainnet-beta.solana.com', program: '3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743', chain: 'solana:mainnet', explorer: '' },
 }
