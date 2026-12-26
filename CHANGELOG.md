@@ -2,6 +2,7 @@
 
 ## 2026-12-26 (mainnet open)
 
+- Open relay page: which wallets can execute orders (Backpack, Jupiter Wallet; not Phantom yet) and the relayer guide now sit in a box right under the wallet buttons, instead of in the opening paragraph.
 - Open relay page and README: Jupiter Wallet signs v1 too, so it connects like Backpack; the note names both.
 - Open relay page: Backpack registers itself twice (one entry signs v1, one does not); the page now keeps the entry that signs v1, so Backpack connects instead of showing greyed out. It also redraws when a wallet changes or loads late, and logs the wallets it sees in the console.
 - Open relay page: every Solana wallet is listed; those that sign v1 (Backpack) connect right away, the others (Phantom, MetaMask) show greyed out as "can't sign v1 yet", with a link to Backpack and to Run your own relayer.

@@ -62,16 +62,16 @@ function watchWallets() {
     try { w.features['standard:events'].on('change', () => !account && renderWallet()) } catch {}
   }
 }
-const RELAYER_LINK = '<a href="https://docs.brainblox.world/openrelay/run-relayer" target="_blank" rel="noopener">run your own relayer →</a>'
 function renderWallet() {
   watchWallets()
   const box = $('#wallet')
+  const note = $('#walletnote'); if (note) note.hidden = !!account   // the boxed note under the wallet buttons
   if (account) { box.innerHTML = `<span class="pill ok">${esc(wallet.name)} · ${short(account.address)}</span><button id="dis" class="ghost">Disconnect</button>`; $('#dis').onclick = () => { wallet = account = null; renderWallet(); render() }; return }
   const all = solanaWallets(), ok = all.filter(signsV1), not = all.filter(w => !signsV1(w))
   console.info('[open relay] wallets:', getWallets().get().map(w => `${w.name} ${JSON.stringify(w.features['solana:signTransaction']?.supportedTransactionVersions ?? null)}`).join(' · '))
   box.innerHTML = ok.map((w, i) => `<button class="go" data-w="${i}"><img src="${esc(w.icon)}" alt="">Connect ${esc(w.name)}</button>`).join('')
     + not.map(w => `<button class="go" disabled title="${esc(w.name)} can't sign v1 transactions yet"><img src="${esc(w.icon)}" alt="">${esc(w.name)} can't sign v1 yet</button>`).join('')
-    + (ok.length ? '' : `<span class="pill">Use <a href="https://backpack.app" target="_blank" rel="noopener">Backpack</a> or <a href="https://jup.ag/wallet" target="_blank" rel="noopener">Jupiter Wallet</a> to execute here, or ${RELAYER_LINK}</span>`)
+
   box.querySelectorAll('[data-w]').forEach(b => b.onclick = async () => {
     const w = ok[Number(b.dataset.w)]
     try { const { accounts } = await w.features['standard:connect'].connect(); wallet = w; account = accounts[0]; renderWallet(); render() } catch (e) { toast('Not connected: ' + e.message) }
