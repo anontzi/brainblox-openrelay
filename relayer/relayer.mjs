@@ -35,7 +35,7 @@ import {
 } from '@solana/kit'
 import { readYard, EDGENET } from '../sdk/yard.mjs'
 import { decodeOrder, executeIx, createVaultIxs, vaultFor, vaultState, burnPart, v3Part, tokenAccountFor, createTokenAccountIx, NETWORK, KIND, INPUT, TOKENS, TOKEN_PROGRAM, ORDER_LENS, SIGNATURE_LEN, PUBLIC_KEY_LEN, VAULT_LEN, MAX_PER_ORDER, MAX_USDC_PER_ORDER } from '../sdk/order.mjs'
-import { jupiterBuild, testRoute, devnetQuote, swapMints, buyerAccountIxs } from '../sdk/route.mjs'
+import { jupiterBuild, testRoute, devnetQuote, swapMints, buyerAccountIxs, JUPITER_API } from '../sdk/route.mjs'
 
 const env = process.env
 const MIN_FEE = BigInt(env.MIN_FEE || 10000)
@@ -243,9 +243,29 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint, swaps }) {
   let queue = Promise.resolve()
   const serial = fn => (queue = queue.then(fn, fn))
   const health = () => ({ program, network: name, relayer: relayer.address, minFee: MIN_FEE.toString(), ...(burnMint && { burnMint }), ...(swaps && { swaps: true, usdc }) })
-  return { name, network, program, relayer, vaultInfo, makeVault, relay, serial, health }
+  // For pages: browsers may not call the public mainnet RPC (it answers "Access forbidden") and Jupiter's API wants a
+  // key, so pages reach both through the relayer. The RPC pass-through takes only the methods the pages use; the
+  // relayer signs nothing for it.
+  async function rpcPass(body) {
+    if (!body || Array.isArray(body) || !PAGE_RPC_METHODS.has(body.method)) throw new Refused('that RPC method is not offered here')
+    const r = await fetch(rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: body.id ?? 1, method: body.method, params: body.params ?? [] }) })
+    return r.json()
+  }
+  const QUOTE_KEYS = ['inputMint', 'outputMint', 'amount', 'taker', 'slippageBps', 'maxAccounts', 'wrapAndUnwrapSol', 'transactionVersion', 'destinationTokenAccount']
+  async function quote(params) {
+    if (name !== 'mainnet') throw new Refused('quotes are for mainnet')
+    const q = new URLSearchParams()
+    for (const k of QUOTE_KEYS) if (params.get(k) != null) q.set(k, params.get(k))
+    const r = await fetch(`${JUPITER_API}/build?${q}`, env.JUPITER_API_KEY ? { headers: { 'x-api-key': env.JUPITER_API_KEY } } : {})
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok || j.outAmount == null) throw new Refused(j.error || j.message || 'Jupiter has no route for this right now.')
+    return j   // Jupiter's own answer (outAmount, slippageBps, swapInstruction); the page or executor checks it
+  }
+  return { name, network, program, relayer, vaultInfo, makeVault, relay, serial, health, rpcPass, quote }
 }
 
+const PAGE_RPC_METHODS = new Set(['getAccountInfo', 'getMultipleAccounts', 'getBalance', 'getTokenSupply', 'getTokenAccountsByOwner',
+  'getTokenAccountBalance', 'getSignaturesForAddress', 'getTransaction', 'getLatestBlockhash', 'getSignatureStatuses', 'simulateTransaction', 'sendTransaction'])
 const nets = {}
 for (const name of ['devnet', 'mainnet']) { const c = configFor(name); if (c) nets[name] = await makeNet(c) }
 if (!Object.keys(nets).length) { console.error('set RPC_URL, PROGRAM_ID, NETWORK and RELAYER_KEY(_JSON), or the DEVNET_/MAINNET_ versions'); process.exit(1) }
@@ -266,12 +286,14 @@ const server = http.createServer(async (req, res) => {
     const net = nets[name]
     if (!net) return reply(503, { error: `${name} is not set up on this relayer yet` })
     if (req.method === 'GET' && path === '/health') return reply(200, net.health())
+    if (req.method === 'GET' && path === '/quote') return reply(200, await net.quote(url.searchParams))
     if (req.method === 'GET' && path.startsWith('/vault/')) return reply(200, await net.vaultInfo(b64(decodeURIComponent(path.slice(7)))))
     if (req.method !== 'POST') return reply(404, { error: 'not found' })
     let raw = ''
     for await (const c of req) { raw += c; if (raw.length > 16_384) throw new Refused('request too large') }
     const body = JSON.parse(raw || '{}')
     if (path === '/vault') return reply(200, await net.serial(() => net.makeVault(b64(body.publicKey))))
+    if (path === '/rpc') return reply(200, await net.rpcPass(body))
     if (path === '/order') return reply(200, await net.serial(() => net.relay(b64(body.order), b64(body.signature))))
     return reply(404, { error: 'not found' })
   } catch (e) {

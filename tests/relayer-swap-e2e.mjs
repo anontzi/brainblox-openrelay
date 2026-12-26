@@ -85,6 +85,13 @@ const b64 = u => Buffer.from(u).toString('base64')
 const health = await get('/health')
 assert.equal(health.swaps, true)
 assert.equal(health.usdc, USDC)
+// the RPC pass-through for pages: reads go through, other methods are refused, the quote is mainnet only
+const pass = await post('/rpc', { jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [USDC, { encoding: 'base64' }] })
+assert.ok(pass.result?.value?.owner, JSON.stringify(pass))
+assert.equal((await post('/rpc', { jsonrpc: '2.0', id: 1, method: 'requestAirdrop', params: [USDC, 1] })).status, 400)
+assert.equal((await post('/rpc', [{ jsonrpc: '2.0', id: 1, method: 'getBalance', params: [USDC] }])).status, 400)
+assert.match((await get('/quote?amount=1')).error, /mainnet/)
+console.log('  ✓ RPC pass-through: reads pass, other methods and batches refused')
 
 const key = newKey(new Uint8Array(32).fill(77))
 const { vault } = await vaultFor(program, key.publicKey)

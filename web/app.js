@@ -22,6 +22,9 @@ const yardUrl = q.get('yard') || EDGENET
 let wallet = null, account = null, orders = [], busy = false
 const cfg = () => ({ ...NETWORKS[net], ...(q.get('rpc') && { rpc: q.get('rpc') }), ...(q.get('program') && { program: q.get('program') }) })
 const rpc = () => createSolanaRpc(cfg().rpc)
+// Jupiter's API wants a key and the public mainnet RPC refuses browsers, so this page asks both through the official
+// relayer (it holds a Helius RPC and the Jupiter key). The relayer only passes reads and your own signed transaction on.
+const viaRelayer = (url, init) => cfg().relayer ? fetch(`${cfg().relayer}/quote?${String(url).split('?')[1]}`, init) : fetch(url, init)
 const short = a => a.slice(0, 4) + '…' + a.slice(-4)
 const sol = l => (Number(l) / SOL).toLocaleString('en', { maximumFractionDigits: 9 })
 const link = (kind, id) => `https://explorer.solana.com/${kind}/${id}${cfg().explorer || ''}`
@@ -164,7 +167,7 @@ async function execute(m, btn) {
         const where = await v3Part({ order: o, payer, route: { accounts: [], data: new Uint8Array(1) }, outTokenProgram: outTp })
         if (net === 'mainnet') {
           const { inMint, outMint } = swapMints(o)
-          const b = await jupiterBuild({ inMint, outMint, amount: o.amount, taker: o.vault, destination: where.output, maxAccounts })
+          const b = await jupiterBuild({ inMint, outMint, amount: o.amount, taker: o.vault, destination: where.output, maxAccounts, fetchImpl: viaRelayer })
           if (b.outAmount < o.minOut) throw new Error(`the price moved: the swap gives ${outText(o, b.outAmount)} now, the order asks at least ${outText(o, o.minOut)}. Try again later.`)
           route = b.route
         } else {
