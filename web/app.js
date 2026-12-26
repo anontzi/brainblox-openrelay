@@ -17,7 +17,7 @@ const q = new URLSearchParams(location.search)
 const SOL = 1e9
 const ERRORS = { 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'already done, or not its turn yet', 13: 'expired', 14: 'bad signature', 15: 'not enough SOL in the vault', 16: 'bad order', 18: 'wrong token accounts', 19: 'the vault holds fewer tokens than this order burns', 17: 'too big: at most 1 SOL or 100 USDC per order for now (a close: 1 SOL plus the vault rent, so send some out first)', 20: 'the swap route did something it may not', 21: 'the swap gives less than the signed minimum now' }
 
-let net = q.get('network') in NETWORKS ? q.get('network') : 'devnet'
+let net = q.get('network') in NETWORKS ? q.get('network') : 'mainnet'
 const yardUrl = q.get('yard') || EDGENET
 let wallet = null, account = null, orders = [], busy = false
 const cfg = () => ({ ...NETWORKS[net], ...(q.get('rpc') && { rpc: q.get('rpc') }), ...(q.get('program') && { program: q.get('program') }) })

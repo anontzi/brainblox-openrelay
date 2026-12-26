@@ -17,7 +17,7 @@
 //      account, /vault/:publicKey shows its USDC, and version 3 orders (send USDC, swaps, a close that empties USDC) run.
 //      Swaps on mainnet go through Jupiter's public Router API (JUPITER_API_KEY optional); on devnet through the test
 //      swap program at a fixed rate.
-// HTTP, per network (/devnet/... or /mainnet/...; without a prefix it means devnet, or the only network set up):
+// HTTP, per network (/mainnet/... or /devnet/...; without a prefix it means mainnet, or the only network set up):
 //   GET  /<net>/health            program, network, relayer address, minimum fee
 //   GET  /<net>/vault/:publicKey  vault address, state, next order number, balance and the deposit it needs (public key as base64)
 //   POST /<net>/vault  {publicKey}            make the vault once its address holds enough SOL for its rent (base64)
@@ -269,18 +269,18 @@ const PAGE_RPC_METHODS = new Set(['getAccountInfo', 'getMultipleAccounts', 'getB
 const nets = {}
 for (const name of ['devnet', 'mainnet']) { const c = configFor(name); if (c) nets[name] = await makeNet(c) }
 if (!Object.keys(nets).length) { console.error('set RPC_URL, PROGRAM_ID, NETWORK and RELAYER_KEY(_JSON), or the DEVNET_/MAINNET_ versions'); process.exit(1) }
-const fallback = nets.devnet ? 'devnet' : Object.keys(nets)[0]
+const fallback = nets.mainnet ? 'mainnet' : Object.keys(nets)[0]   // a path without /mainnet or /devnet means mainnet
 
 const server = http.createServer(async (req, res) => {
   const reply = (code, body) => {
-    res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' })
+    res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': req.headers['access-control-request-headers'] || 'content-type', 'access-control-max-age': '600' })
     res.end(json(body))
   }
   if (req.method === 'OPTIONS') return reply(204, {})
   try {
     const url = new URL(req.url, 'http://x')
     if (req.method === 'GET' && url.pathname === '/health') return reply(200, { ...nets[fallback].health(), networks: Object.fromEntries(Object.values(nets).map(n => [n.name, n.health()])) })
-    // /devnet/... or /mainnet/... picks the network; a path without one means the fallback network.
+    // /mainnet/... or /devnet/... picks the network; a path without one means mainnet (or the only network set up).
     const m = url.pathname.match(/^\/(devnet|mainnet)(\/.*)$/)
     const name = m ? m[1] : fallback, path = m ? m[2] : url.pathname
     const net = nets[name]

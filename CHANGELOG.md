@@ -2,6 +2,9 @@
 
 ## 2026-12-27
 
+- Relayer: a path without `/mainnet` or `/devnet` now means mainnet (it meant devnet).
+- Open relay page opens on Mainnet, with the Mainnet tab first; Devnet is only for trying things with test SOL.
+- Relayer: browsers may send the headers Solana's JS client adds (such as `solana-client`), so the open relay page can read mainnet through the RPC pass-through (it showed "Could not read the yard: Failed to fetch").
 - Pages reach mainnet through the official relayer: the public mainnet RPC answers browsers with "Access forbidden", so the bunker's swap form failed at "Get the price". The relayer now passes on page RPC calls (only reads, simulation and a transaction the page signed itself; batches and other methods are refused) and Jupiter quotes (`POST /<network>/rpc`, `GET /mainnet/quote`). The open relay page uses both on mainnet.
 - README: why a swap's route is kept small (v1 transactions are capped at 4,096 bytes and have no lookup tables; the order and signature take about 2.7 KB), SIMD-0742 and our numbers in SIMD discussion #795.
 
