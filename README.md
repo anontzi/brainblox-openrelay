@@ -71,6 +71,8 @@ The board is public: anyone sees an order before it runs. That is what lets anyo
 RPC_URL=<rpc> PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair.json npm run relayer
 ```
 
+On a host where secrets are environment variables, put the keypair's JSON array in `RELAYER_KEY_JSON` instead of `RELAYER_KEY`.
+
 It answers `GET /health`, `GET /vault/<public key>`, `POST /vault` and `POST /order` (see the top of `relayer/relayer.mjs`). It makes a vault only once its address already holds the rent, so a relayer only ever pays transaction fees, and every order pays the relayer the fee written in it.
 
 ## Licence

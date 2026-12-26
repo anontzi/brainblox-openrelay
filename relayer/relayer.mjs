@@ -4,7 +4,8 @@
 //
 //   RPC_URL=https://api.devnet.solana.com PROGRAM_ID=<id> NETWORK=devnet RELAYER_KEY=relayer.json node relayer/relayer.mjs
 //
-// Env: RPC_URL, PROGRAM_ID, NETWORK (devnet|mainnet), RELAYER_KEY (path to a 64-byte keypair JSON),
+// Env: RPC_URL, PROGRAM_ID, NETWORK (devnet|mainnet), RELAYER_KEY (path to a 64-byte keypair JSON)
+//      or RELAYER_KEY_JSON (the same JSON array as text, for hosts where secrets are environment variables),
 //      PORT (default 8787), MIN_FEE (lamports an order must pay, default 10000).
 // HTTP:
 //   GET  /health            program, network, relayer address, minimum fee
@@ -25,7 +26,8 @@ const need = k => env[k] || (console.error(`set ${k}`), process.exit(1))
 const rpc = createSolanaRpc(need('RPC_URL'))
 const program = address(need('PROGRAM_ID'))
 const network = NETWORK[env.NETWORK || 'devnet'] ?? (console.error('NETWORK is devnet or mainnet'), process.exit(1))
-const relayer = await createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(readFileSync(need('RELAYER_KEY'), 'utf8'))))
+const keyJson = env.RELAYER_KEY_JSON || readFileSync(need('RELAYER_KEY'), 'utf8')
+const relayer = await createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(keyJson)))
 const MIN_FEE = BigInt(env.MIN_FEE || 10000)
 const PORT = Number(env.PORT || 8787)
 // An order with its ML-DSA-44 check uses about 275k compute units; locking a key (preparing it) uses more.

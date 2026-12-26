@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+- The relayer also reads its keypair from `RELAYER_KEY_JSON`, for hosts where secrets are environment variables.
 - Not audited, so keep at most 1 SOL in a vault: said at the top of the README, in SECURITY.md and on the open relay page, and a yellow note on any order whose vault holds more than 1 SOL.
 - Limit for now: an order takes at most 1 SOL out of a vault, amount and relayer fee together; a close takes at most 1 SOL plus the vault's rent. The program refuses more (error 17, TooBig), and the relayer and the page say why. Devnet program upgraded.
 - Deployed on devnet: [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet). IDL and security.txt published with the Program Metadata program. The open relay page points at it.
