@@ -41,7 +41,7 @@ test('a vault made before the upgrade still runs orders that burn nothing', { sk
   svm.airdrop(vault, lamports(SOL / 2n))
   svm.addProgramFromFile(program, SO) // the upgrade
   const dest = (await generateKeyPairSigner()).address
-  const o = encodeOrder({ network: NETWORK.devnet, program, vault, number: 0n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.sendSol, destination: dest, amount: SOL / 10n, fee: 1_000_000n })
+  const o = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 0n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.sendSol, destination: dest, amount: SOL / 10n, fee: 1_000_000n })
   const r1 = await send(svm, payer, [executeIx({ program, relayer: payer, vault, destination: dest, order: o, signature: signOrder(o, key.secretKey) })])
   assert.ok(r1.ok, r1.logs)
   assert.equal(svm.getBalance(dest), SOL / 10n)
@@ -49,10 +49,10 @@ test('a vault made before the upgrade still runs orders that burn nothing', { sk
   // growing an open old vault again is refused
   assert.equal((await send(svm, payer, [{ programAddress: program, accounts, data: grow }])).code, 4)
   // a burn needs a vault made since
-  const b = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.sendSol, destination: dest, amount: 1n, fee: 1_000_000n, burnMint: dest, burn: 1n })
+  const b = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 1n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.sendSol, destination: dest, amount: 1n, fee: 1_000_000n, burnMint: dest, burn: 1n })
   assert.equal((await send(svm, payer, [executeIx({ program, relayer: payer, vault, destination: dest, order: b, signature: signOrder(b, key.secretKey), token: { vaultToken: dest, mint: dest } })])).code, 18)
   // and an old vault closes as before
-  const c = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 1_000_000n })
+  const c = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 1n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 1_000_000n })
   const r2 = await send(svm, payer, [executeIx({ program, relayer: payer, vault, destination: dest, order: c, signature: signOrder(c, key.secretKey) })])
   assert.ok(r2.ok, r2.logs)
   assert.equal(svm.getAccount(vault).data.length, 16)
@@ -77,7 +77,7 @@ test('version 1 orders from this SDK still run on the first program (the one the
   assert.ok(r.ok, r.logs)
   assert.equal(svm.getBalance(dest), SOL / 10n)
   // a version 2 order is refused by the first program, and a version 1 order by the new one
-  const o2 = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.sendSol, destination: dest, amount: 1n, fee: 10_000n })
+  const o2 = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 1n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.sendSol, destination: dest, amount: 1n, fee: 10_000n })
   assert.ok(!(await send(svm, payer, [executeIx({ program, relayer: payer, vault, destination: dest, order: o2, signature: signOrder(o2, key.secretKey) })])).ok)
   svm.addProgramFromFile(program, SO)
   const o1 = encodeOrder({ version: 1, network: NETWORK.devnet, program, vault, number: 1n, expires: svm.getClock().unixTimestamp + 600n, kind: KIND.sendSol, destination: dest, amount: 1n, fee: 10_000n })

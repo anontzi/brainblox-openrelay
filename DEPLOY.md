@@ -74,6 +74,23 @@ solana-verify verify-from-repo -u mainnet-beta --program-id <program id> https:/
 
 The program also carries a `security.txt` inside the binary (see `program/src/lib.rs`).
 
+### Upgrading mainnet to version 3
+
+Version 3 (USDC and swaps) is an upgrade at the same address; existing vaults and version 2 orders keep working. The build is bigger than the first deploy (about 318 KB against 297 KB), so the program account is extended first. From the repo, on the commit to deploy (pushed first):
+
+```sh
+solana-verify build --arch v3 --base-image solanafoundation/solana-verifiable-build:4.2.0 --library-name brainblox_openrelay "$PWD/program" -- --features mainnet
+solana program extend 3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743 32000 -u mainnet-beta
+solana program deploy program/target/deploy/brainblox_openrelay.so --program-id 3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743 -u mainnet-beta --use-rpc
+solana-verify get-program-hash -u mainnet-beta 3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743
+npx @solana-program/program-metadata --rpc https://api.mainnet-beta.solana.com --keypair <deployer> write idl 3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743 program/idl.json
+npx @solana-program/program-metadata --rpc https://api.mainnet-beta.solana.com --keypair <deployer> write security 3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743 program/security.json
+solana-verify verify-from-repo -u mainnet-beta --program-id 3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743 https://github.com/anontzi/brainblox-openrelay --commit-hash <commit> --library-name brainblox_openrelay --mount-path program -- --features mainnet
+solana-verify remote submit-job --program-id 3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743 --uploader <authority> -u mainnet-beta
+```
+
+The deploy writes the new build to a buffer first, which holds about 2.2 SOL of rent until the upgrade lands and then returns it; extending costs the rent of the extra bytes (about 0.22 SOL for 32,000 bytes), kept by the program. Then set `MAINNET_SWAPS=1` on the relayer, so it makes each vault's USDC account and runs version 3 orders.
+
 ## 5. Upgrade authority
 
 The deployer stays the upgrade authority until you change it. Moving it to a multisig, or making the program immutable once it is settled, means no single key can change the program later.

@@ -7,14 +7,15 @@ import {
   getTransactionDecoder, getSignatureFromTransaction,
 } from '@solana/kit'
 import { getWallets } from '@wallet-standard/app'
-import { decodeOrder, executeIx, vaultState, burnPart, tokenAccountFor, NETWORK, KIND } from '../sdk/order.mjs'
+import { decodeOrder, executeIx, vaultState, burnPart, v3Part, tokenAccountFor, NETWORK, KIND, INPUT, TOKENS, TOKEN_PROGRAM } from '../sdk/order.mjs'
+import { jupiterBuild, testRoute, devnetQuote, swapMints } from '../sdk/route.mjs'
 import { readYard, EDGENET } from '../sdk/yard.mjs'
 import { NETWORKS } from './config.js'
 
 const $ = s => document.querySelector(s)
 const q = new URLSearchParams(location.search)
 const SOL = 1e9
-const ERRORS = { 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'already done, or not its turn yet', 13: 'expired', 14: 'bad signature', 15: 'not enough SOL in the vault', 16: 'bad order', 18: 'wrong token accounts', 19: 'the vault holds fewer tokens than this order burns', 17: 'too big: at most 1 SOL per order for now (a close: 1 SOL plus the vault rent, so send some out first)' }
+const ERRORS = { 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'already done, or not its turn yet', 13: 'expired', 14: 'bad signature', 15: 'not enough SOL in the vault', 16: 'bad order', 18: 'wrong token accounts', 19: 'the vault holds fewer tokens than this order burns', 17: 'too big: at most 1 SOL or 100 USDC per order for now (a close: 1 SOL plus the vault rent, so send some out first)', 20: 'the swap route did something it may not', 21: 'the swap gives less than the signed minimum now' }
 
 let net = q.get('network') in NETWORKS ? q.get('network') : 'devnet'
 const yardUrl = q.get('yard') || EDGENET
@@ -80,7 +81,7 @@ async function load() {
       value.forEach((a, k) => state[vaults[i + k]] = { ...vaultState(a ? Uint8Array.from(atob(a.data[0]), ch => ch.charCodeAt(0)) : null), lamports: BigInt(a?.lamports ?? 0) })
     }
     // the tokens orders burn: who owns each mint (Token or Token-2022) and its decimals, for showing and executing
-    const mints = [...new Set(mine.filter(m => m.o.burn > 0n).map(m => m.o.burnMint))]
+    const mints = [...new Set([...mine.filter(m => m.o.burn > 0n).map(m => m.o.burnMint), ...mine.filter(m => m.o.outMint).map(m => m.o.outMint)])]
     if (mints.length) {
       const { value } = await rpc().getMultipleAccounts(mints.map(address), { encoding: 'base64' }).send()
       value.forEach((a, k) => a && (tokens[mints[k]] = { program: a.owner, decimals: Uint8Array.from(atob(a.data[0]), ch => ch.charCodeAt(0))[44] }))
@@ -99,6 +100,16 @@ async function load() {
 }
 
 const tokens = {}
+const usdcText = u => (Number(u) / 1e6).toLocaleString('en', { maximumFractionDigits: 6 })
+const tokenName = mint => mint === TOKENS[net].usdc ? 'USDC' : `<a href="${link('address', mint)}" target="_blank" rel="noopener">${short(mint)}</a>`
+const outText = (o, raw) => !o.outMint ? `${sol(raw)} SOL` : o.outMint === TOKENS[net].usdc ? `${usdcText(raw)} USDC` : `${tokens[o.outMint] ? (Number(raw) / 10 ** tokens[o.outMint].decimals).toLocaleString('en') : raw} of ${tokenName(o.outMint)}`
+function whatText(m) {
+  const o = m.o
+  if (o.kind === KIND.closeVault) return `Close vault, send everything (${sol(m.size)} SOL${o.version === 3 ? ' and its USDC' : ''})`
+  if (o.kind === KIND.sendUsdc) return `Send ${usdcText(o.amount)} USDC`
+  if (o.kind === KIND.swap) return `Swap ${o.input === INPUT.usdc ? usdcText(o.amount) + ' USDC' : sol(o.amount) + ' SOL'} for at least ${outText(o, o.minOut)}${o.destination === o.vault ? ', into the vault' : ''}`
+  return `Send ${sol(o.amount)} SOL`
+}
 const burnText = o => { const t = tokens[o.burnMint]; return `burns ${t ? (Number(o.burn) / 10 ** t.decimals).toLocaleString('en') : o.burn} of <a href="${link('address', o.burnMint)}" target="_blank" rel="noopener">${short(o.burnMint)}</a>` }
 
 const LABEL = { ready: 'Ready', waiting: 'Waiting for an earlier order', done: 'Executed', expired: 'Expired', 'no vault': 'Vault not found' }
@@ -113,10 +124,10 @@ function render() {
   $('#count').textContent = `${orders.filter(o => o.status === 'ready').length} ready to execute`
   if (!orders.length) { $('#list').innerHTML = cfg().program ? '<p class="muted">No orders in the yard right now.</p>' : ''; return }
   const row = m => {
-    const o = m.o, what = o.kind === KIND.closeVault ? `Close vault, send everything (${sol(m.size)} SOL)` : `Send ${sol(o.amount)} SOL`
+    const o = m.o, what = whatText(m)
     const btn = m.status === 'ready' ? `<button class="go exec" data-id="${o.vault}:${o.number}" ${account && !busy ? '' : 'disabled'}>${account ? `Execute, earn ${sol(o.fee)} SOL` : 'Connect a wallet to execute'}</button>` : ''
     return `<div class="card ${m.status}"><div class="top"><b>${what}</b><span class="tag ${m.status}">${LABEL[m.status]}</span></div>
-      <div class="facts"><span>to <a href="${link('address', o.destination)}" target="_blank" rel="noopener">${short(o.destination)}</a></span><span>vault <a href="${link('address', o.vault)}" target="_blank" rel="noopener">${short(o.vault)}</a></span><span>order #${o.number}</span><span>fee ${sol(o.fee)} SOL</span>${o.burn > 0n ? `<span>${burnText(o)}</span>` : ''}<span>${m.status === 'done' ? 'executed' : until(o.expires)}</span></div>
+      <div class="facts"><span>to <a href="${link('address', o.destination)}" target="_blank" rel="noopener">${short(o.destination)}</a></span><span>vault <a href="${link('address', o.vault)}" target="_blank" rel="noopener">${short(o.vault)}</a></span><span>order #${o.number}</span><span>fee ${sol(o.fee)} SOL${o.tokenFee > 0n ? ` + ${usdcText(o.tokenFee)} USDC` : ''}</span>${o.burn > 0n ? `<span>${burnText(o)}</span>` : ''}<span>${m.status === 'done' ? 'executed' : until(o.expires)}</span></div>
       ${m.big && PENDING.has(m.status) ? '<p class="big">This vault holds more than 1 SOL. The program is not audited yet: its owner should keep at most 1 SOL in it.</p>' : ''}
       <div class="act">${btn}<span class="res" id="r-${o.vault}-${o.number}"></span></div></div>`
   }
@@ -142,16 +153,42 @@ async function execute(m, btn) {
       if (held < m.o.burn) throw new Error('the vault holds fewer tokens than this order burns: its owner has to top it up')
       part = await burnPart({ order: m.o, tokenProgram, vaultTokens: held, payer: { address: me } })
     }
-    const ix = executeIx({ program: address(c.program), relayer: { address: me }, vault: address(m.o.vault), destination: address(m.o.destination), order: m.order, signature: m.signature, token: part.token })
-    const { value: blockhash } = await rpc().getLatestBlockhash().send()
-    const msg = pipe(
-      createTransactionMessage({ version: 1 }),
-      x => setTransactionMessageFeePayer(me, x),
-      x => setTransactionMessageLifetimeUsingBlockhash(blockhash, x),
-      x => setTransactionMessageConfig({ computeUnitLimit: 600_000, loadedAccountsDataSizeLimit: 4 * 1024 * 1024 }, x),
-      x => appendTransactionMessageInstructions([...part.pre, ix], x),
-    )
-    const unsigned = compileTransaction(msg)
+    // version 3: the vault's USDC account, and for a swap a route built now (Jupiter on mainnet, the test swap program on devnet)
+    const o = m.o, payer = { address: me }
+    const usdcHeld = o.version === 3 ? await rpc().getTokenAccountBalance(await tokenAccountFor(o.vault, TOKENS[net].usdc, TOKEN_PROGRAM)).send().then(r => BigInt(r.value.amount), () => 0n) : 0n
+    const outTp = o.outMint ? (tokens[o.outMint]?.program || TOKEN_PROGRAM) : TOKEN_PROGRAM
+    const buildTx = async maxAccounts => {
+      let route = null
+      if (o.kind === KIND.swap) {
+        say('Finding a swap route…')
+        const where = await v3Part({ order: o, payer, route: { accounts: [], data: new Uint8Array(1) }, outTokenProgram: outTp })
+        if (net === 'mainnet') {
+          const { inMint, outMint } = swapMints(o)
+          const b = await jupiterBuild({ inMint, outMint, amount: o.amount, taker: o.vault, destination: where.output, maxAccounts })
+          if (b.outAmount < o.minOut) throw new Error(`the price moved: the swap gives ${outText(o, b.outAmount)} now, the order asks at least ${outText(o, o.minOut)}. Try again later.`)
+          route = b.route
+        } else {
+          const out = devnetQuote({ input: o.input, amount: o.amount })
+          if (out < o.minOut) throw new Error('the devnet test rate gives less than the order asks')
+          route = (await testRoute({ order: o, input: where.input, output: where.output, out })).route
+        }
+      }
+      const p = await v3Part({ order: o, payer, vaultUsdc: usdcHeld, route, outTokenProgram: outTp })
+      const ix = executeIx({ program: address(c.program), relayer: payer, vault: address(o.vault), destination: address(o.destination), order: m.order, signature: m.signature, token: part.token, extra: p.extra, routeData: p.routeData })
+      const { value: blockhash } = await rpc().getLatestBlockhash().send()
+      return compileTransaction(pipe(
+        createTransactionMessage({ version: 1 }),
+        x => setTransactionMessageFeePayer(me, x),
+        x => setTransactionMessageLifetimeUsingBlockhash(blockhash, x),
+        x => setTransactionMessageConfig({ computeUnitLimit: o.kind === KIND.swap ? 1_400_000 : 600_000, loadedAccountsDataSizeLimit: 4 * 1024 * 1024 }, x),
+        x => appendTransactionMessageInstructions([...part.pre, ...p.pre, ix], x),
+      ))
+    }
+    let unsigned, last
+    for (const maxAccounts of o.kind === KIND.swap ? [24, 18, 14, 10] : [0]) {
+      try { unsigned = await buildTx(maxAccounts); break } catch (e) { last = e; if (!/too large|exceed|size/i.test(e.message)) throw e }
+    }
+    if (!unsigned) throw new Error('no swap route small enough for one transaction right now: ' + last.message)
     say('Checking the order…')
     const sim = await rpc().simulateTransaction(getBase64EncodedWireTransaction(unsigned), { encoding: 'base64', sigVerify: false }).send()
     if (sim.value.err) {

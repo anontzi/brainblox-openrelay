@@ -59,7 +59,7 @@ let next = BigInt(info.next)
 // 2. one order through the official relayer
 const dest = env.DEST ? address(env.DEST) : (await generateKeyPairSigner()).address
 const now = BigInt(Math.floor(Date.now() / 1000))
-const o1 = encodeOrder({ network: NETWORK.devnet, program, vault, number: next, expires: now + 3600n, destination: dest, amount: SOL / 100n, fee: 20_000n })
+const o1 = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: next, expires: now + 3600n, destination: dest, amount: SOL / 100n, fee: 20_000n })
 const r1 = await post('/order', { order: b64(o1), signature: b64(signOrder(o1, player.keys.secretKey)) })
 console.log('official relayer, send 0.01 SOL →', r1)
 assert.ok(r1.signature, r1.error)
@@ -71,7 +71,7 @@ if ((await edgenet('getBalance', [player.address])).value < 1e8) {
   console.log('Edgenet airdrop for the player…', await edgenet('requestAirdrop', [player.address, 1e9]))
   for (let i = 0; i < 30 && (await edgenet('getBalance', [player.address])).value < 1e8; i++) await wait(1000)
 }
-const o2 = encodeOrder({ network: NETWORK.devnet, program, vault, number: next, expires: now + 6n * 3600n, destination: dest, amount: SOL / 50n, fee: 30_000n })
+const o2 = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: next, expires: now + 6n * 3600n, destination: dest, amount: SOL / 50n, fee: 30_000n })
 const s2 = signOrder(o2, player.keys.secretKey)
 const yardTx = await postToYard(player, o2, s2)
 console.log('posted to the Edgenet yard →', yardTx)

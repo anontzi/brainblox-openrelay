@@ -13,6 +13,10 @@
 //      BURN_MINT (or DEVNET_/MAINNET_BURN_MINT), optional: the token the vaults of your app burn per order. When set,
 //      making a vault also makes the vault's token account for it (the relayer pays that account's rent), and
 //      /vault/:publicKey shows how many of those tokens the vault holds.
+//      SWAPS=1 (or DEVNET_/MAINNET_SWAPS), for a program that reads version 3 orders: making a vault also makes its USDC
+//      account, /vault/:publicKey shows its USDC, and version 3 orders (send USDC, swaps, a close that empties USDC) run.
+//      Swaps on mainnet go through Jupiter's public Router API (JUPITER_API_KEY optional); on devnet through the test
+//      swap program at a fixed rate.
 // HTTP, per network (/devnet/... or /mainnet/...; without a prefix it means devnet, or the only network set up):
 //   GET  /<net>/health            program, network, relayer address, minimum fee
 //   GET  /<net>/vault/:publicKey  vault address, state, next order number, balance and the deposit it needs (public key as base64)
@@ -30,19 +34,20 @@ import {
   signTransactionMessageWithSigners, getBase64EncodedWireTransaction, getSignatureFromTransaction,
 } from '@solana/kit'
 import { readYard, EDGENET } from '../sdk/yard.mjs'
-import { decodeOrder, executeIx, createVaultIxs, vaultFor, vaultState, burnPart, tokenAccountFor, createTokenAccountIx, NETWORK, KIND, ORDER_LENS, SIGNATURE_LEN, PUBLIC_KEY_LEN, VAULT_LEN, MAX_PER_ORDER } from '../sdk/order.mjs'
+import { decodeOrder, executeIx, createVaultIxs, vaultFor, vaultState, burnPart, v3Part, tokenAccountFor, createTokenAccountIx, NETWORK, KIND, INPUT, TOKENS, TOKEN_PROGRAM, ORDER_LENS, SIGNATURE_LEN, PUBLIC_KEY_LEN, VAULT_LEN, MAX_PER_ORDER, MAX_USDC_PER_ORDER } from '../sdk/order.mjs'
+import { jupiterBuild, testRoute, devnetQuote, swapMints } from '../sdk/route.mjs'
 
 const env = process.env
 const MIN_FEE = BigInt(env.MIN_FEE || 10000)
 const PORT = Number(env.PORT || 8787)
 // An order with its ML-DSA-44 check uses about 275k compute units; locking a key (preparing it) uses more.
-const CU_ORDER = 600_000, CU_VAULT = 1_400_000
+const CU_ORDER = 600_000, CU_VAULT = 1_400_000, CU_SWAP = 1_400_000
 
 const json = v => JSON.stringify(v, (_, x) => typeof x === 'bigint' ? x.toString() : x)
 const b64 = s => new Uint8Array(Buffer.from(String(s || ''), 'base64'))
 class Refused extends Error {}
 
-const ERRORS = { 1: 'bad instruction', 2: 'bad accounts', 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'wrong order number', 13: 'expired', 14: 'bad signature', 15: 'not enough funds', 16: 'bad order', 18: 'wrong token accounts', 19: 'not enough tokens in the vault for its burn', 17: 'too big: at most 1 SOL per order for now (a close: 1 SOL plus the vault rent, so send some out first)' }
+const ERRORS = { 1: 'bad instruction', 2: 'bad accounts', 3: 'wrong vault address', 4: 'vault already exists', 5: 'not a vault', 6: 'not a Brainblox order', 7: 'wrong network', 8: 'wrong program', 9: 'wrong vault', 10: 'unknown order kind', 11: 'wrong destination', 12: 'wrong order number', 13: 'expired', 14: 'bad signature', 15: 'not enough funds', 16: 'bad order', 18: 'wrong token accounts', 19: 'not enough tokens in the vault for its burn', 17: 'too big: at most 1 SOL or 100 USDC per order for now (a close: 1 SOL plus the vault rent, so send some out first)', 20: 'the swap route did something it may not', 21: 'the swap gives less than the signed minimum' }
 
 // ---- Which networks this relayer serves ----
 function configFor(name) {
@@ -53,10 +58,11 @@ function configFor(name) {
   const keyJson = pick('RELAYER_KEY_JSON') || (pick('RELAYER_KEY') && readFileSync(pick('RELAYER_KEY'), 'utf8'))
   if (!rpcUrl && !programId && !keyJson) return null
   if (!rpcUrl || !programId || !keyJson) { console.error(`${name}: set ${P}RPC_URL, ${P}PROGRAM_ID and ${P}RELAYER_KEY(_JSON)`); process.exit(1) }
-  return { name, rpcUrl, programId, keyJson, burnMint: pick('BURN_MINT') || null }
+  return { name, rpcUrl, programId, keyJson, burnMint: pick('BURN_MINT') || null, swaps: pick('SWAPS') === '1' }
 }
 
-async function makeNet({ name, rpcUrl, programId, keyJson, burnMint }) {
+async function makeNet({ name, rpcUrl, programId, keyJson, burnMint, swaps }) {
+  const { usdc } = TOKENS[name]
   const rpc = createSolanaRpc(rpcUrl)
   const program = address(programId)
   const network = NETWORK[name]
@@ -67,7 +73,7 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint }) {
     return value ? { data: b64(value.data[0]), lamports: value.lamports } : null
   }
 
-  async function sendIxs(ixs, cu = CU_ORDER) {
+  async function sendIxs(ixs, cu = CU_ORDER, onlySimulate = false) {
     const { value: blockhash } = await rpc.getLatestBlockhash().send()
     const msg = pipe(
       createTransactionMessage({ version: 1 }),
@@ -86,6 +92,7 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint }) {
       throw new Refused(code ? `refused by the program: ${ERRORS[parseInt(code[1], 16)] || code[1]}` : `simulation failed: ${json(sim.value.err)}\n${logs.slice(-6).join('\n')}`)
     }
     const signature = getSignatureFromTransaction(tx)
+    if (onlySimulate) return { signature, simulated: true, units: sim.value.unitsConsumed?.toString() }
     await rpc.sendTransaction(wire, { encoding: 'base64', skipPreflight: true }).send()
     for (let i = 0; i < 60; i++) {
       await new Promise(r => setTimeout(r, 1000))
@@ -124,40 +131,74 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint }) {
       const held = await tokensIn(tokenAccount)
       Object.assign(info, { burnMint, tokenAccount, tokens: held === null ? null : held.toString() })
     }
+    if (swaps) {
+      const usdcAccount = await tokenAccountFor(vault, usdc, TOKEN_PROGRAM)
+      const held = await tokensIn(usdcAccount)
+      Object.assign(info, { usdcMint: usdc, usdcAccount, usdc: held === null ? null : held.toString() })
+    }
     return info
   }
 
-  // The vault's token account for the burn token, made once; the relayer pays its rent.
+  // The vault's token accounts (the burn token, and USDC when swaps are on), made once; the relayer pays their rent
+  // and gets it back when the vault closes.
   async function makeTokenAccount(vault) {
-    const tokenProgram = await tokenProgramOf(burnMint)
-    const account = await tokenAccountFor(vault, address(burnMint), tokenProgram)
-    if (await tokensIn(account) !== null) return { tokenAccount: account }
-    const r = await sendIxs([createTokenAccountIx({ payer: relayer, owner: vault, mint: address(burnMint), account, tokenProgram })], 100_000)
-    return { tokenAccount: account, tokenAccountTx: r.signature }
+    const ixs = [], out = {}
+    if (burnMint) {
+      const tokenProgram = await tokenProgramOf(burnMint)
+      out.tokenAccount = await tokenAccountFor(vault, address(burnMint), tokenProgram)
+      if (await tokensIn(out.tokenAccount) === null) ixs.push(createTokenAccountIx({ payer: relayer, owner: vault, mint: address(burnMint), account: out.tokenAccount, tokenProgram }))
+    }
+    if (swaps) {
+      out.usdcAccount = await tokenAccountFor(vault, usdc, TOKEN_PROGRAM)
+      if (await tokensIn(out.usdcAccount) === null) ixs.push(createTokenAccountIx({ payer: relayer, owner: vault, mint: usdc, account: out.usdcAccount, tokenProgram: TOKEN_PROGRAM }))
+    }
+    if (ixs.length) out.tokenAccountTx = (await sendIxs(ixs, 200_000)).signature
+    return out
   }
+  const needsTokenAccounts = info => (burnMint && info.tokens === null) || (swaps && info.usdc === null)
 
   async function makeVault(publicKey) {
     const info = await vaultInfo(publicKey)
     if (info.state === 'open') {
       // Made already: only its token account may still be missing.
-      if (burnMint && info.tokens === null) return { vault: info.vault, ...(await makeTokenAccount(info.vault)) }
+      if (needsTokenAccounts(info)) return { vault: info.vault, ...(await makeTokenAccount(info.vault)) }
       throw new Refused('this vault is already made')
     }
     // The vault's rent comes from SOL already sent to its address, so a relayer only pays the transaction fee.
     if (BigInt(info.balance) < BigInt(info.rent)) throw new Refused(`send at least ${Number(info.rent) / 1e9} SOL to ${info.vault} first; it becomes the vault's refundable deposit`)
     const ixs = createVaultIxs({ program, payer: relayer, vault: info.vault, bump: info.bump, publicKey })
     const made = { vault: info.vault, ...(await sendIxs(ixs, CU_VAULT)) }
-    return burnMint ? { ...made, ...(await makeTokenAccount(info.vault)) } : made
+    return burnMint || swaps ? { ...made, ...(await makeTokenAccount(info.vault)) } : made
   }
 
-  async function relay(order, signature) {
-    if (!Object.values(ORDER_LENS).includes(order.length) || signature.length !== SIGNATURE_LEN) throw new Refused('an order is 158 or 238 bytes and its signature 2,420')
+  // A swap's route, built when the order runs (the order is signed without one). Refused while the price gives less
+  // than the signed minimum: the yard watcher tries again until the order expires.
+  async function routeFor(o, accounts, maxAccounts) {
+    if (name === 'mainnet') {
+      const { inMint, outMint } = swapMints(o)
+      const b = await jupiterBuild({ inMint, outMint, amount: o.amount, taker: o.vault, destination: accounts.output, maxAccounts, apiKey: env.JUPITER_API_KEY })
+      if (b.outAmount < o.minOut) throw new Refused(`price moved: the swap gives ${b.outAmount} now, the order asks at least ${o.minOut}`)
+      return b.route
+    }
+    const out = devnetQuote({ input: o.input, amount: o.amount })
+    if (out < o.minOut) throw new Refused(`price moved: the swap gives ${out} now, the order asks at least ${o.minOut}`)
+    return (await testRoute({ order: o, input: accounts.input, output: accounts.output, out })).route
+  }
+  async function outTokenProgram(o) {
+    return o.outMint ? await tokenProgramOf(o.outMint) : TOKEN_PROGRAM
+  }
+
+  async function relay(order, signature, onlySimulate = false) {
+    if (!Object.values(ORDER_LENS).includes(order.length) || signature.length !== SIGNATURE_LEN) throw new Refused('an order is 158, 238 or 279 bytes and its signature 2,420')
     const o = decodeOrder(order)
     if (!o.domainOk) throw new Refused('not a Brainblox order')
     if (o.network !== network) throw new Refused(`this order is for another network, not ${name}`)
     if (o.program !== program) throw new Refused('this order is for another program')
-    if (![KIND.sendSol, KIND.closeVault].includes(o.kind)) throw new Refused('unknown order kind')
-    if (o.kind === KIND.sendSol && o.amount + o.fee + o.platformFee > MAX_PER_ORDER) throw new Refused('an order takes at most 1 SOL (amount and fee together) for now')
+    if (o.version === 3 && !swaps) throw new Refused('this relayer does not run version 3 orders on ' + name)
+    if (![KIND.sendSol, KIND.closeVault, KIND.sendUsdc, KIND.swap].includes(o.kind)) throw new Refused('unknown order kind')
+    const solOut = (o.kind === KIND.sendSol || (o.kind === KIND.swap && o.input === INPUT.sol)) ? o.amount + o.fee + o.platformFee : o.fee + o.platformFee
+    if (o.kind !== KIND.closeVault && solOut > MAX_PER_ORDER) throw new Refused('an order takes at most 1 SOL (amount and fee together) for now')
+    if (o.input === INPUT.usdc && o.amount + o.tokenFee > MAX_USDC_PER_ORDER) throw new Refused('an order takes at most 100 USDC for now')
     if (o.fee < MIN_FEE) throw new Refused(`this relayer asks at least ${MIN_FEE} lamports per order`)
     if (o.expires < BigInt(Math.floor(Date.now() / 1000))) throw new Refused('this order has expired')
     const st = vaultState((await accountData(o.vault))?.data)
@@ -170,13 +211,34 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint }) {
       if (held === null || held < o.burn) throw new Refused('the vault holds fewer tokens than this order burns: top it up first')
       part = await burnPart({ order: o, tokenProgram, vaultTokens: held, payer: relayer })
     }
-    return sendIxs([...part.pre, executeIx({ program, relayer, vault: o.vault, destination: o.destination, order, signature, token: part.token })])
+    const vaultUsdc = o.version === 3 ? (await tokensIn(await tokenAccountFor(o.vault, usdc, TOKEN_PROGRAM))) ?? 0n : 0n
+    if ((o.kind === KIND.sendUsdc || (o.kind === KIND.swap && o.input === INPUT.usdc)) && vaultUsdc < o.amount + o.tokenFee) throw new Refused('the vault holds less USDC than this order sends')
+    const build = async maxAccounts => {
+      let route = null
+      const tp = await outTokenProgram(o)
+      if (o.kind === KIND.swap) {
+        const where = await v3Part({ order: o, payer: relayer, route: { accounts: [], data: new Uint8Array(1) }, outTokenProgram: tp })
+        route = await routeFor(o, where, maxAccounts)
+      }
+      const p = await v3Part({ order: o, payer: relayer, vaultUsdc, route, outTokenProgram: tp })
+      return [...part.pre, ...p.pre, executeIx({ program, relayer, vault: o.vault, destination: o.destination, order, signature, token: part.token, extra: p.extra, routeData: p.routeData })]
+    }
+    if (o.kind !== KIND.swap) return sendIxs(await build(), CU_ORDER, onlySimulate)
+    // A swap route has to fit one transaction (4,096 bytes, no lookup tables inside a program call): ask for fewer accounts until it does.
+    let last
+    for (const maxAccounts of [24, 18, 14, 10]) {
+      try { return await sendIxs(await build(maxAccounts), CU_SWAP, onlySimulate) } catch (e) {
+        last = e
+        if (e instanceof Refused || !/too large|exceed|size/i.test(e.message)) throw e
+      }
+    }
+    throw new Refused('no swap route small enough for one transaction right now: ' + last.message)
   }
 
   // One transaction at a time per network, so two orders for the same vault never race.
   let queue = Promise.resolve()
   const serial = fn => (queue = queue.then(fn, fn))
-  const health = () => ({ program, network: name, relayer: relayer.address, minFee: MIN_FEE.toString(), ...(burnMint && { burnMint }) })
+  const health = () => ({ program, network: name, relayer: relayer.address, minFee: MIN_FEE.toString(), ...(burnMint && { burnMint }), ...(swaps && { swaps: true, usdc }) })
   return { name, network, program, relayer, vaultInfo, makeVault, relay, serial, health }
 }
 
@@ -218,6 +280,7 @@ const WAIT = Number(env.WAIT || 120)
 const done = new Set()
 // A refusal is final unless the order is simply waiting for an earlier one.
 const settled = e => {
+  if (/^price moved/.test(e.message) || /less than the signed minimum/.test(e.message)) return false
   const m = e.message.match(/expects order number (\d+), this is (\d+)/)
   if (m) return BigInt(m[2]) < BigInt(m[1])
   return true

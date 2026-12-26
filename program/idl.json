@@ -228,7 +228,7 @@
         "kind": "instructionNode",
         "name": "execute",
         "docs": [
-          "Carries out an order signed with the vault's ML-DSA-44 key: send SOL (kind 1) or close the vault (kind 2). The fee goes to the relayer. A version 2 order can also pay a platform fee and burn a token from the vault's token account; both are signed."
+          "Carries out an order signed with the vault's ML-DSA-44 key: send SOL (kind 1), close the vault (kind 2), send USDC (kind 3) or swap SOL or USDC through Jupiter for at least a signed minimum (kind 4). The fee goes to the relayer. An order can also pay a platform fee and burn a token from the vault's token account; both are signed. Version 3 orders (USDC and swaps) carry more accounts after these, see ORDER.md."
         ],
         "optionalAccountStrategy": "programId",
         "accounts": [
@@ -468,7 +468,7 @@
             },
             "display": {
               "kind": "structFieldDisplayNode",
-              "label": "Kind (1 send SOL, 2 close vault)"
+              "label": "Kind (1 send SOL, 2 close vault, 3 send USDC, 4 swap)"
             }
           },
           {
@@ -519,8 +519,7 @@
             },
             "display": {
               "kind": "structFieldDisplayNode",
-              "label": "Minimum received",
-              "skip": "always"
+              "label": "Minimum received (swaps)"
             }
           },
           {
@@ -571,6 +570,43 @@
             "display": {
               "kind": "structFieldDisplayNode",
               "label": "Platform fee (lamports, version 2)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "input",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "What leaves the vault (0 SOL, 1 USDC; version 3)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "outMint",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Token a swap buys (all zeros: SOL; version 3)"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "tokenFee",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            },
+            "display": {
+              "kind": "structFieldDisplayNode",
+              "label": "Relayer fee in USDC (raw units, version 3)"
             }
           },
           {

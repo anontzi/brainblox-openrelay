@@ -2,6 +2,12 @@
 
 ## 2026-12-26
 
+- Version 3 of the program, live on mainnet at the same address: a vault holds USDC as well as SOL, and swaps through Jupiter straight from the vault. New order kinds: send USDC (kind 3) and swap (kind 4), in 279-byte orders that add what leaves the vault, the token a swap buys and a fee in USDC (ORDER.md). A swap is signed with a minimum received; whoever executes it picks the route, and the program measures what left the vault and what arrived. Into the vault only SOL ⇄ USDC; SOL or USDC can buy any token straight to an address. A version 3 close also sends all the vault's USDC and closes its USDC account. One order takes at most 1 SOL or 100 USDC. Version 2 orders still run; existing vaults keep working.
+- `test-swap/`: a stand-in swap program for tests and devnet, where Jupiter does not run. `tests/swap.test.mjs` and `tests/relayer-swap-e2e.mjs` cover version 3, cheating routes included.
+- SDK: `encodeOrder` writes version 3 orders (`input`, `outMint`, `tokenFee`), `v3Part` gives the accounts each kind needs, `sdk/route.mjs` builds swap routes (Jupiter's Router on mainnet, the test swap program elsewhere).
+- Relayer: `SWAPS=1` (or `MAINNET_SWAPS=1`) makes each vault's USDC account and runs version 3 orders; a swap priced below its minimum waits in the yard until it expires.
+- Open relay page: shows USDC sends and swaps ("swap 0.5 SOL for at least 29.4 USDC") and executes them with a route built at that moment.
+
 - README: how to use the Vault on mainnet and devnet, and an up-to-date status table.
 
 - README: mainnet first (live, verified), then the audit note and devnet.

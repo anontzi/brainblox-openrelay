@@ -63,8 +63,8 @@ export function parseYardMemo(text) {
   if (!m) return null
   try {
     const b = fromB64(t.slice(m[0].length))
-    const len = b.length - SIGNATURE_LEN   // a version 1 (158) or version 2 (238) order, then its signature
-    if (len !== ORDER_LENS[1] && len !== ORDER_LENS[2]) return null
+    const len = b.length - SIGNATURE_LEN   // a version 1 (158), 2 (238) or 3 (279) order, then its signature
+    if (!Object.values(ORDER_LENS).includes(len)) return null
     if (m[1] && NET_NAMES[b[20]] !== m[1]) return null   // the name must match the signed network byte
     return { order: b.subarray(0, len), signature: b.subarray(len), network: NET_NAMES[b[20]] || null }
   } catch { return null }

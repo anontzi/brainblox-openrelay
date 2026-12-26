@@ -40,7 +40,7 @@ const now = () => svm.getClock().unixTimestamp
 
 /** An order from the vault's owner, with fields to override. */
 function order(fields = {}) {
-  return encodeOrder({ network: NETWORK.devnet, program, vault, number: 0n, expires: now() + 600n, kind: KIND.sendSol, destination: fields.destination, amount: SOL / 10n, fee: 5_000_000n, ...fields })
+  return encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 0n, expires: now() + 600n, kind: KIND.sendSol, destination: fields.destination, amount: SOL / 10n, fee: 5_000_000n, ...fields })
 }
 
 async function newVault(key, fund = 2n * SOL) {
@@ -163,7 +163,7 @@ test('an order cannot take more than the vault holds, or the rent that keeps it 
   const key = newKey(new Uint8Array(32).fill(31))
   const v = await newVault(key, SOL / 10n)
   const dest = (await generateKeyPairSigner()).address
-  const o = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 10n + 1n, fee: 0n })
+  const o = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 10n + 1n, fee: 0n })
   const r = await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: o, signature: signOrder(o, key.secretKey) })])
   assert.equal(r.code, ERR.NotEnoughFunds)
   assert.equal(nextOrderNumber(svm.getAccount(v.vault).data), 0n, 'a refused order does not use up its number')
@@ -180,7 +180,7 @@ test('an order takes at most 1 SOL, amount and fee together', async () => {
   const key = newKey(new Uint8Array(32).fill(33))
   const v = await newVault(key, 2n * SOL)
   const fee = 10_000n
-  const o = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL - fee, fee })
+  const o = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL - fee, fee })
   const r = await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: o, signature: signOrder(o, key.secretKey) })])
   assert.ok(r.ok, 'exactly 1 SOL is allowed: ' + r.logs)
   assert.equal(balance(dest), SOL - fee)
@@ -190,7 +190,7 @@ test('a close takes at most 1 SOL plus the vault rent', async () => {
   const key = newKey(new Uint8Array(32).fill(41))
   const v = await newVault(key, 3n * SOL)
   const dest = (await generateKeyPairSigner()).address
-  const close = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 0n })
+  const close = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 0n })
   const r = await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: close, signature: signOrder(close, key.secretKey) })])
   assert.equal(r.code, ERR.TooBig)
 })
@@ -212,7 +212,7 @@ test('SOL sent to a vault address before the vault exists is kept', async () => 
   assert.ok(r.ok, r.logs)
   assert.ok(balance(v.vault) >= SOL)
   const dest = (await generateKeyPairSigner()).address
-  const o = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 2n, fee: 0n })
+  const o = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 2n, fee: 0n })
   assert.ok((await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: o, signature: signOrder(o, key.secretKey) })])).ok)
   assert.equal(balance(dest), SOL / 2n)
 })
@@ -222,12 +222,12 @@ test('a close order sends everything to the destination, rent included, and pays
   const v = await newVault(key, SOL)
   const held = balance(v.vault)
   const dest = (await generateKeyPairSigner()).address
-  const sendOne = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 100n, fee: 0n })
+  const sendOne = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, destination: dest, amount: SOL / 100n, fee: 0n })
   const sendSig = signOrder(sendOne, key.secretKey)
   assert.ok((await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: sendOne, signature: sendSig })])).ok)
 
   const fee = 1_000_000n
-  const close = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 1n, expires: now() + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee })
+  const close = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault: v.vault, number: 1n, expires: now() + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee })
   const r = await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: close, signature: signOrder(close, key.secretKey) })])
   assert.ok(r.ok, r.logs)
   const keep = svm.minimumBalanceForRentExemption(16n)
@@ -237,7 +237,7 @@ test('a close order sends everything to the destination, rent included, and pays
   assert.equal(nextOrderNumber(svm.getAccount(v.vault).data), 2n)
 
   // a closed vault takes no orders
-  const late = encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 2n, expires: now() + 600n, destination: dest, amount: SOL / 100n, fee: 0n })
+  const late = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault: v.vault, number: 2n, expires: now() + 600n, destination: dest, amount: SOL / 100n, fee: 0n })
   assert.equal((await send(relayer, [executeIx({ program, relayer, vault: v.vault, destination: dest, order: late, signature: signOrder(late, key.secretKey) })])).code, ERR.NotAVault)
 
   // opened again with the same key: order numbers carry on, so old orders stay dead

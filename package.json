@@ -13,7 +13,8 @@
     "relayer": "node relayer/relayer.mjs",
     "metadata": "node tools/make-metadata.mjs",
     "build:web": "node tools/build-web.mjs",
-    "e2e:page": "node tests/page-e2e.mjs"
+    "e2e:page": "node tests/page-e2e.mjs",
+    "build:test-swap": "cd test-swap && cargo build-sbf --arch v3"
   },
   "dependencies": {
     "@noble/curves": "^2.5.2",

@@ -1,8 +1,8 @@
 {
   "name": "Brainblox open relay",
   "logo": "https://brainblox.world/icon-512.png",
-  "description": "Post-quantum vaults on Solana. Orders are signed offline with ML-DSA-44 (FIPS 204), any relayer brings them on chain, and this program checks the signature before any SOL moves.",
-  "notification": "Not audited. One order moves at most 1 SOL. Keep only what you can afford to lose in a vault.",
+  "description": "Post-quantum vaults on Solana for SOL and USDC, with swaps through Jupiter. Orders are signed offline with ML-DSA-44 (FIPS 204), any relayer brings them on chain, and this program checks the signature before anything moves.",
+  "notification": "Not audited. One order moves at most 1 SOL or 100 USDC. Keep only what you can afford to lose in a vault.",
   "sdk": "https://github.com/anontzi/brainblox-openrelay/tree/main/sdk",
   "project_url": "https://brainblox.world/",
   "contacts": [

@@ -68,7 +68,7 @@ console.log('relayer paid to make the vault:', Number(relayerBefore - (await bal
 
 const dest = (await generateKeyPairSigner()).address
 const now = BigInt(Math.floor(Date.now() / 1000))
-const order = encodeOrder({ network: NETWORK.devnet, program, vault, number: 0n, expires: now + 600n, kind: KIND.sendSol, destination: dest, amount: SOL / 4n, fee: 1_050_000n })
+const order = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 0n, expires: now + 600n, kind: KIND.sendSol, destination: dest, amount: SOL / 4n, fee: 1_050_000n })
 const signature = signOrder(order, key.secretKey)
 const before = await bal(relayerAddr)
 const sent = await post('/order', { order: b64(order), signature: b64(signature) })
@@ -81,20 +81,20 @@ const replay = await post('/order', { order: b64(order), signature: b64(signatur
 console.log('same order again →', replay.status, replay.error)
 assert.equal(replay.status, 400)
 
-const tampered = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, destination: (await generateKeyPairSigner()).address, amount: SOL / 4n, fee: 1_050_000n })
-const bad = await post('/order', { order: b64(tampered), signature: b64(signOrder(encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, destination: dest, amount: SOL / 4n, fee: 1_050_000n }), key.secretKey)) })
+const tampered = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, destination: (await generateKeyPairSigner()).address, amount: SOL / 4n, fee: 1_050_000n })
+const bad = await post('/order', { order: b64(tampered), signature: b64(signOrder(encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, destination: dest, amount: SOL / 4n, fee: 1_050_000n }), key.secretKey)) })
 console.log('changed destination →', bad.status, bad.error)
 assert.equal(bad.status, 400)
 
 // the vault still holds about 1.75 SOL: more than a close may take (1 SOL plus rent), so it is refused
-const bigClose = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 1_050_000n })
+const bigClose = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 1_050_000n })
 const refusedClose = await post('/order', { order: b64(bigClose), signature: b64(signOrder(bigClose, key.secretKey)) })
 console.log('close with 1.75 SOL inside →', refusedClose.status, refusedClose.error)
 assert.equal(refusedClose.status, 400)
 // so send 0.9 SOL out first, then close
-const out = encodeOrder({ network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, destination: dest, amount: 9n * SOL / 10n, fee: 1_050_000n })
+const out = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 1n, expires: now + 600n, destination: dest, amount: 9n * SOL / 10n, fee: 1_050_000n })
 assert.ok((await post('/order', { order: b64(out), signature: b64(signOrder(out, key.secretKey)) })).signature)
-const close = encodeOrder({ network: NETWORK.devnet, program, vault, number: 2n, expires: now + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 1_050_000n })
+const close = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number: 2n, expires: now + 600n, kind: KIND.closeVault, destination: dest, amount: 0n, fee: 1_050_000n })
 const closed = await post('/order', { order: b64(close), signature: b64(signOrder(close, key.secretKey)) })
 console.log('close vault →', closed)
 assert.ok(closed.signature, closed.error)

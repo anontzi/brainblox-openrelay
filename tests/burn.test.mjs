@@ -85,7 +85,7 @@ before(async () => {
   svm.airdrop(relayer.address, lamports(10n * SOL))
 })
 
-const orderFor = (v, f = {}) => encodeOrder({ network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, kind: KIND.sendSol, amount: SOL / 10n, fee: 1_000_000n, burnMint: v.mint, burn: 690n * UNIT, ...f })
+const orderFor = (v, f = {}) => encodeOrder({ version: 2, network: NETWORK.devnet, program, vault: v.vault, number: 0n, expires: now() + 600n, kind: KIND.sendSol, amount: SOL / 10n, fee: 1_000_000n, burnMint: v.mint, burn: 690n * UNIT, ...f })
 const tokenOf = (v, extra = {}) => ({ vaultToken: v.vaultToken, mint: v.mint, tokenProgram: v.tokenProgram, ...extra })
 
 for (const [name, tp] of [['Token-2022', TOKEN_2022_PROGRAM], ['Token', TOKEN_PROGRAM]]) {

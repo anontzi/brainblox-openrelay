@@ -76,7 +76,7 @@ assert.equal(info.tokens, String(6900n * UNIT))
 
 const now = BigInt(Math.floor(Date.now() / 1000))
 const dest = (await generateKeyPairSigner()).address
-const ord = f => encodeOrder({ network: NETWORK.devnet, program, vault, expires: now + 600n, destination: dest, burnMint: mint, burn: 690n * UNIT, ...f })
+const ord = f => encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, expires: now + 600n, destination: dest, burnMint: mint, burn: 690n * UNIT, ...f })
 const amount = SOL / 10n
 const fee = 1_000_000n + amount * 25n / 10_000n
 const before = await supply()

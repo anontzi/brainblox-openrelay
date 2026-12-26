@@ -55,7 +55,7 @@ const now = BigInt(Math.floor(Date.now() / 1000))
 // order #1 is the bigger one, so it is listed first even though it has to wait for #0
 const amounts = [SOL / 5n, SOL / 2n]
 const orders = [0n, 1n].map(number => {
-  const order = encodeOrder({ network: NETWORK.devnet, program, vault, number, expires: now + 3600n, destination: dest, amount: amounts[Number(number)], fee: 50_000n })
+  const order = encodeOrder({ version: 2, network: NETWORK.devnet, program, vault, number, expires: now + 3600n, destination: dest, amount: amounts[Number(number)], fee: 50_000n })
   return { order, signature: signOrder(order, key.secretKey) }
 })
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'content-type': 'application/json' }
