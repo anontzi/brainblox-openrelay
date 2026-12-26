@@ -2,7 +2,7 @@
 
 Post-quantum vaults on Solana. You sign orders offline with an ML-DSA-44 key, any relayer brings them on chain, and the Brainblox program checks the signature before any SOL moves.
 
-**Live on Solana mainnet:** program [`3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743) (version 2), a verified build of commit `d23bf79` ([verification](https://verify.osec.io/status/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743)), with its IDL and security.txt published on chain. The upgrade authority is the team's deployer wallet.
+**Live on Solana mainnet:** program [`3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743) (version 2), a verified build of this repo ([verification](https://verify.osec.io/status/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743)), with its IDL and security.txt published on chain. The upgrade authority is the team's deployer wallet.
 
 **Not audited yet.** One order moves at most 1 SOL, and a vault should hold only what you can afford to lose. See [SECURITY.md](SECURITY.md).
 
@@ -18,7 +18,8 @@ Post-quantum vaults on Solana. You sign orders offline with an ML-DSA-44 key, an
 The SDK writes either version (`encodeOrder({ version })`) and reads both; the yard and the relayer take both.
 
 
-**Use it on devnet:** in the [Brainblox bunker](https://brainblox.world/bunker?net=devnet), pick **Devnet** in the Network menu next to the Vault, then make your vault, send and close with test SOL. Execute other people's signed orders on the [open relay page](https://brainblox.world/openrelay). On mainnet the program is live; the Vault in the bunker opens soon with a full guide. The official relayer runs at `https://relay.brainblox.world`, with `/devnet` and `/mainnet` paths for each network. It also watches the yard: an order nobody has executed within 120 seconds is executed by the official relayer, so every order runs even when no one else is around.
+**Use it:** in the [Brainblox bunker](https://brainblox.world/bunker), pick **Mainnet** or **Devnet** in the Network menu next to the Vault, then make your vault, send and close. On mainnet every order made in the bunker pays its executor 0.001 SOL plus 0.1% of what it sends and burns 69 of the app's token from the vault; on devnet an order pays 0.00001 SOL and burns nothing. Execute other people's signed orders on the [open relay page](https://brainblox.world/openrelay) and earn their fee. The official relayer runs at `https://relay.brainblox.world`, with `/devnet` and `/mainnet` paths for each network. It also watches the yard: an order nobody has executed within 120 seconds is executed by the official relayer, so every order runs even when no one else is around.
+
 ## How it works
 
 1. **Make a vault once.** The vault is an account owned by the program, at the address `["vault", sha256(your ML-DSA-44 public key)]`. Your public key is locked into it and can never change. Its rent deposit is about 0.053 SOL at today's rate; you get it back when you close the vault. Anyone can pay it, and if you send SOL to the address first, the vault is paid from that.
@@ -54,10 +55,11 @@ The program refuses an order that was changed, used before, expired, made for an
 | One order with its ML-DSA-44 check | about 275,000 compute units; making a vault about 1.1 million |
 | Relayer | done, tested end to end on a local validator |
 | Open relay yard and page | done; the page tested end to end in a browser with a test wallet on a local validator |
-| Explorer metadata (IDL, security.txt) and verified build steps | ready, see DEPLOY.md |
+| Explorer metadata (IDL, security.txt) | published on mainnet and devnet |
 | Devnet deploy | done: [`eyr2uY8w…`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), IDL and security.txt published |
 | Live run on devnet and Edgenet | done: a vault made through the relayer, orders sent by the relayer, an order posted in the real Edgenet yard and executed from the page ([example](https://explorer.solana.com/tx/4ZJe1UTuQ3bVgd9J7insQ3A8zKjtsSdxTo4oAbjNtbD8pGFmNj4Q7Unxyisf6cfNvEMRjDbr2Vc98t24TeCSs2sN?cluster=devnet)) |
-| Signing orders from the game's bunker | after that |
+| Vault in the Brainblox bunker (brainblox.world/bunker) | live on mainnet and devnet |
+| Vault terminal inside the game | later |
 | Mainnet (version 2) | live: [`3Uf6QVa2…`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743), verified build from this repo, IDL and security.txt published |
 | Tokens and swaps (with "minimum received") | later |
 

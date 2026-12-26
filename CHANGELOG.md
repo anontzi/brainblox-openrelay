@@ -2,6 +2,8 @@
 
 ## 2026-12-26
 
+- README: how to use the Vault on mainnet and devnet, and an up-to-date status table.
+
 - README: mainnet first (live, verified), then the audit note and devnet.
 
 - Explorer metadata: the IDL now lists the version 2 order fields (burn token and amount, platform and fee) and the optional platform and token accounts; `program/idl.json` and `program/security.json` in the repo are the mainnet ones.
