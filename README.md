@@ -7,7 +7,7 @@ Work in progress, **not audited**. Keep at most 1 SOL in a vault for now. See [S
 **Live on devnet:** program [`eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm`](https://explorer.solana.com/address/eyr2uY8wPpvnEhGXC8knQF67HUWJgN1jJwNhM1s7kdm?cluster=devnet), with its IDL and security.txt published on chain. Open relay page: [anontzi.github.io/brainblox-openrelay](https://anontzi.github.io/brainblox-openrelay/).
 
 
-**Use it on devnet:** make your vault, send and close in the [Brainblox bunker](https://brainblox.world/bunker) (the Vault button), and execute other people's signed orders on the [open relay page](https://brainblox.world/openrelay). The official devnet relayer runs at `https://relay.brainblox.world`.
+**Use it on devnet:** make your vault, send and close in the [Brainblox bunker](https://brainblox.world/bunker) (the Vault button), and execute other people's signed orders on the [open relay page](https://brainblox.world/openrelay). The official devnet relayer runs at `https://relay.brainblox.world`. It also watches the board: an order nobody has executed within 120 seconds is executed by the official relayer, so every order runs even when no one else is around.
 ## How it works
 
 1. **Make a vault once.** The vault is an account owned by the program, at the address `["vault", sha256(your ML-DSA-44 public key)]`. Your public key is locked into it and can never change. Its rent deposit is about 0.053 SOL at today's rate; you get it back when you close the vault. Anyone can pay it, and if you send SOL to the address first, the vault is paid from that.
@@ -74,6 +74,8 @@ RPC_URL=<rpc> PROGRAM_ID=<program id> NETWORK=devnet RELAYER_KEY=relayer-keypair
 ```
 
 On a host where secrets are environment variables, put the keypair's JSON array in `RELAYER_KEY_JSON` instead of `RELAYER_KEY`.
+
+The relayer also watches the open relay board on Edgenet: an order nobody has executed within `WAIT` seconds (default 120) is executed by the relayer itself. Set `BOARD_WATCH=0` to turn this off, or `BOARD_URL` for another Edgenet RPC.
 
 It answers `GET /health`, `GET /vault/<public key>`, `POST /vault` and `POST /order` (see the top of `relayer/relayer.mjs`). It makes a vault only once its address already holds the rent, so a relayer only ever pays transaction fees, and every order pays the relayer the fee written in it.
 
