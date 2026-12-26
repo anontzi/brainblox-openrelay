@@ -3,7 +3,7 @@
 ## 2026-12-26
 
 - Yard fallback: the relayer watches the open relay yard on Edgenet and executes any order nobody has executed within 120 seconds (`WAIT`, `YARD_WATCH=0` turns it off). The bunker now posts every order to the yard, so anyone can execute it first and earn the fee. Tested on devnet: a yard order executed by the relayer 130 seconds after it was posted.
-- Usable on devnet: the Brainblox bunker has a Vault button (make, activate, send, close, signed offline with the PIN), the open relay page is online at brainblox.world/openrelay, and the official devnet relayer runs at relay.brainblox.world. The page links to the bunker for your own vault.
+- On devnet: the Brainblox bunker has a Vault button (make, activate, send, close, signed offline with the PIN), coming soon for everyone while our team tests it; the open relay page is online at brainblox.world/openrelay, and the official devnet relayer runs at relay.brainblox.world. The page links to the bunker for your own vault.
 - `sdk/browser.mjs` and `web/openrelay-sdk.js`: the SDK as one browser module for apps that hold the key themselves (the bunker copies it).
 - The relayer also reads its keypair from `RELAYER_KEY_JSON`, for hosts where secrets are environment variables.
 - Not audited, so keep at most 1 SOL in a vault: said at the top of the README, in SECURITY.md and on the open relay page, and a yellow note on any order whose vault holds more than 1 SOL.
