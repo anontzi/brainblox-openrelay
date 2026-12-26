@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-27
+## 2026-12-26 (mainnet open)
 
 - Open relay page: every Solana wallet is listed; those that sign v1 (Backpack) connect right away, the others (Phantom, MetaMask) show greyed out as "can't sign v1 yet", with a link to Backpack and to Run your own relayer.
 - Open relay page: the wallet note links to the new Run your own relayer guide for anyone who wants to execute orders and earn their fees.
