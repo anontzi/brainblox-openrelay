@@ -2,6 +2,7 @@
 
 ## 2026-12-27
 
+- Open relay page: the wallet note links to the new Run your own relayer guide for anyone who wants to execute orders and earn their fees.
 - Open relay page: the wallet note no longer says Phantom and Backpack sign v1 transactions (Phantom announces legacy and v0 only); it says orders still run through the official relayer after 120 seconds.
 - Relayer: a path without `/mainnet` or `/devnet` now means mainnet (it meant devnet).
 - Open relay page opens on Mainnet, with the Mainnet tab first; Devnet is only for trying things with test SOL.
