@@ -2,6 +2,8 @@
 
 ## 2026-12-26
 
+- README: mainnet first (live, verified), then the audit note and devnet.
+
 - Explorer metadata: the IDL now lists the version 2 order fields (burn token and amount, platform and fee) and the optional platform and token accounts; `program/idl.json` and `program/security.json` in the repo are the mainnet ones.
 
 - Live on mainnet: [`3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743), version 2, a verified build of commit `d23bf79` (Docker build with `solana-verify`, image 4.2.0, `--arch v3 --features mainnet`; [verification](https://verify.osec.io/status/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743)). IDL and security.txt published with the Program Metadata program. The open relay page lists mainnet orders.
