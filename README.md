@@ -45,6 +45,8 @@ Into the vault only SOL ⇄ USDC; SOL or USDC can buy any token, sent straight t
 
 A swap runs inside one v1 transaction (4,096 bytes, no lookup tables inside a program call), so the executor asks Jupiter for a route with few accounts.
 
+Some exchanges charge the buyer for a small account on its first buy (Pump's PumpSwap and bonding curve keep a per-buyer volume account). A vault is a program account and cannot pay for it, so the executor makes that account first, with the exchange's own instruction for it, and pays its small rent once per vault. The account only records volume; it holds nothing of the vault's.
+
 ## What is in here
 
 | Path | What it is |

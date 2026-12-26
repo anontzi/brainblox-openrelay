@@ -8,7 +8,7 @@ import {
 } from '@solana/kit'
 import { getWallets } from '@wallet-standard/app'
 import { decodeOrder, executeIx, vaultState, burnPart, v3Part, tokenAccountFor, NETWORK, KIND, INPUT, TOKENS, TOKEN_PROGRAM } from '../sdk/order.mjs'
-import { jupiterBuild, testRoute, devnetQuote, swapMints } from '../sdk/route.mjs'
+import { jupiterBuild, testRoute, devnetQuote, swapMints, buyerAccountIxs } from '../sdk/route.mjs'
 import { readYard, EDGENET } from '../sdk/yard.mjs'
 import { NETWORKS } from './config.js'
 
@@ -158,7 +158,7 @@ async function execute(m, btn) {
     const usdcHeld = o.version === 3 ? await rpc().getTokenAccountBalance(await tokenAccountFor(o.vault, TOKENS[net].usdc, TOKEN_PROGRAM)).send().then(r => BigInt(r.value.amount), () => 0n) : 0n
     const outTp = o.outMint ? (tokens[o.outMint]?.program || TOKEN_PROGRAM) : TOKEN_PROGRAM
     const buildTx = async maxAccounts => {
-      let route = null
+      let route = null, buyer = []
       if (o.kind === KIND.swap) {
         say('Finding a swap route…')
         const where = await v3Part({ order: o, payer, route: { accounts: [], data: new Uint8Array(1) }, outTokenProgram: outTp })
@@ -172,6 +172,8 @@ async function execute(m, btn) {
           if (out < o.minOut) throw new Error('the devnet test rate gives less than the order asks')
           route = (await testRoute({ order: o, input: where.input, output: where.output, out })).route
         }
+        // Some swap programs (Pump's) charge the buyer for a small account on its first buy, which a vault cannot pay: you make it first.
+        buyer = await buyerAccountIxs({ route, buyer: address(o.vault), payer: me, exists: async a => !!(await rpc().getAccountInfo(address(a), { encoding: 'base64' }).send()).value })
       }
       const p = await v3Part({ order: o, payer, vaultUsdc: usdcHeld, route, outTokenProgram: outTp })
       const ix = executeIx({ program: address(c.program), relayer: payer, vault: address(o.vault), destination: address(o.destination), order: m.order, signature: m.signature, token: part.token, extra: p.extra, routeData: p.routeData })
@@ -181,7 +183,7 @@ async function execute(m, btn) {
         x => setTransactionMessageFeePayer(me, x),
         x => setTransactionMessageLifetimeUsingBlockhash(blockhash, x),
         x => setTransactionMessageConfig({ computeUnitLimit: o.kind === KIND.swap ? 1_400_000 : 600_000, loadedAccountsDataSizeLimit: (o.kind === KIND.swap ? 64 : 4) * 1024 * 1024 }, x),
-        x => appendTransactionMessageInstructions([...part.pre, ...p.pre, ix], x),
+        x => appendTransactionMessageInstructions([...buyer, ...part.pre, ...p.pre, ix], x),
       ))
     }
     let unsigned, last

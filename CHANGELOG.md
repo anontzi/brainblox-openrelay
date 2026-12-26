@@ -2,6 +2,8 @@
 
 ## 2026-12-26
 
+- Swaps through Pump (PumpSwap and the pump.fun bonding curve) now run: those programs make a per-buyer volume account on the first buy and charge the buyer, which a vault cannot pay ("`from` must not carry data"). The relayer and the open relay page make that account first, paid by the executor, with Pump's own `init_user_volume_accumulator` (`buyerAccountIxs` in `sdk/route.mjs`). No program change.
+
 - Program: a swap route may pass through the vault's other token accounts, as Jupiter's multi-hop routes do (they use the vault's USDC account as a stop between hops), as long as each comes out holding exactly the same, still the vault's, with no delegate or close authority; at most four. Before, any such account in the route was refused, so Jupiter's split routes failed on mainnet. The destination's own token account is no longer checked for a delegate: only the vault's are. The test swap program can now play a multi-hop route and one that takes from a stop.
 
 - Swaps may load up to 64 MiB of accounts (Solana's limit): a Jupiter route loads its exchanges' programs, which the 4 MB limit for other orders refused on mainnet. Relayer and open relay page.

@@ -35,7 +35,7 @@ import {
 } from '@solana/kit'
 import { readYard, EDGENET } from '../sdk/yard.mjs'
 import { decodeOrder, executeIx, createVaultIxs, vaultFor, vaultState, burnPart, v3Part, tokenAccountFor, createTokenAccountIx, NETWORK, KIND, INPUT, TOKENS, TOKEN_PROGRAM, ORDER_LENS, SIGNATURE_LEN, PUBLIC_KEY_LEN, VAULT_LEN, MAX_PER_ORDER, MAX_USDC_PER_ORDER } from '../sdk/order.mjs'
-import { jupiterBuild, testRoute, devnetQuote, swapMints } from '../sdk/route.mjs'
+import { jupiterBuild, testRoute, devnetQuote, swapMints, buyerAccountIxs } from '../sdk/route.mjs'
 
 const env = process.env
 const MIN_FEE = BigInt(env.MIN_FEE || 10000)
@@ -216,14 +216,16 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint, swaps }) {
     const vaultUsdc = o.version === 3 ? (await tokensIn(await tokenAccountFor(o.vault, usdc, TOKEN_PROGRAM))) ?? 0n : 0n
     if ((o.kind === KIND.sendUsdc || (o.kind === KIND.swap && o.input === INPUT.usdc)) && vaultUsdc < o.amount + o.tokenFee) throw new Refused('the vault holds less USDC than this order sends')
     const build = async maxAccounts => {
-      let route = null
+      let route = null, buyer = []
       const tp = await outTokenProgram(o)
       if (o.kind === KIND.swap) {
         const where = await v3Part({ order: o, payer: relayer, route: { accounts: [], data: new Uint8Array(1) }, outTokenProgram: tp })
         route = await routeFor(o, where, maxAccounts)
+        // Some swap programs (Pump's) charge the buyer for a small account on its first buy, which a vault cannot pay: the relayer makes it first.
+        buyer = await buyerAccountIxs({ route, buyer: o.vault, payer: relayer.address, exists: async a => !!(await accountData(a)) })
       }
       const p = await v3Part({ order: o, payer: relayer, vaultUsdc, route, outTokenProgram: tp })
-      return [...part.pre, ...p.pre, executeIx({ program, relayer, vault: o.vault, destination: o.destination, order, signature, token: part.token, extra: p.extra, routeData: p.routeData })]
+      return [...buyer, ...part.pre, ...p.pre, executeIx({ program, relayer, vault: o.vault, destination: o.destination, order, signature, token: part.token, extra: p.extra, routeData: p.routeData })]
     }
     if (o.kind !== KIND.swap) return sendIxs(await build(), CU_ORDER, onlySimulate)
     // A swap route has to fit one transaction (4,096 bytes, no lookup tables inside a program call): ask for fewer accounts until it does.

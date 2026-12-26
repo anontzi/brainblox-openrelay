@@ -339,3 +339,21 @@ test('version 3 send SOL still works', async () => {
   assert.ok(r.ok, r.logs)
   assert.equal(balance(dest), SOL / 10n)
 })
+
+test('a route through Pump gets the buyer volume account made first, paid by the runner', async () => {
+  const { buyerAccountIxs, PUMP_PROGRAMS } = await import('../sdk/route.mjs')
+  const { getProgramDerivedAddress, getAddressEncoder, address, AccountRole } = await import('@solana/kit')
+  const vault = address('AZGztjvNdG2PdAy1EZETeAE72oSCVtwdDvt2DqyoJfXD'), payer = address('RDAshmZRUEugFhRBygPwg6EsmAVHK6MdFiaMg4YSQqD')
+  const [volume] = await getProgramDerivedAddress({ programAddress: PUMP_PROGRAMS[0], seeds: [new TextEncoder().encode('user_volume_accumulator'), getAddressEncoder().encode(vault)] })
+  assert.equal(volume, 'BJaRbKPgUxmP5Drp9cnQwFyC1xqMV3nGJUy5Mp5rrZPh') // the account mainnet's PumpSwap route asked for
+  const route = { accounts: [{ address: PUMP_PROGRAMS[0], role: AccountRole.READONLY }, { address: volume, role: AccountRole.WRITABLE }], data: new Uint8Array(1) }
+  const ixs = await buyerAccountIxs({ route, buyer: vault, payer, exists: async () => false })
+  assert.equal(ixs.length, 1)
+  assert.equal(ixs[0].programAddress, PUMP_PROGRAMS[0])
+  assert.deepEqual([...ixs[0].data], [94, 6, 202, 115, 255, 96, 232, 183])
+  assert.equal(ixs[0].accounts[0].address, payer); assert.equal(ixs[0].accounts[0].role, AccountRole.WRITABLE_SIGNER)
+  assert.equal(ixs[0].accounts[1].address, vault); assert.equal(ixs[0].accounts[1].role, AccountRole.READONLY)
+  assert.equal(ixs[0].accounts[2].address, volume)
+  assert.equal((await buyerAccountIxs({ route, buyer: vault, payer, exists: async () => true })).length, 0)
+  assert.equal((await buyerAccountIxs({ route: { accounts: [], data: new Uint8Array(1) }, buyer: vault, payer, exists: async () => false })).length, 0)
+})
