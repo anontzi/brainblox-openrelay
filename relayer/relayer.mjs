@@ -42,6 +42,8 @@ const MIN_FEE = BigInt(env.MIN_FEE || 10000)
 const PORT = Number(env.PORT || 8787)
 // An order with its ML-DSA-44 check uses about 275k compute units; locking a key (preparing it) uses more.
 const CU_ORDER = 600_000, CU_VAULT = 1_400_000, CU_SWAP = 1_400_000
+// A swap loads Jupiter and the exchanges on its route (programs of a few MB each), so it may load up to Solana's 64 MiB.
+const LOADED = 4 * 1024 * 1024, LOADED_SWAP = 64 * 1024 * 1024
 
 const json = v => JSON.stringify(v, (_, x) => typeof x === 'bigint' ? x.toString() : x)
 const b64 = s => new Uint8Array(Buffer.from(String(s || ''), 'base64'))
@@ -79,7 +81,7 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint, swaps }) {
       createTransactionMessage({ version: 1 }),
       m => setTransactionMessageFeePayerSigner(relayer, m),
       m => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
-      m => setTransactionMessageConfig({ computeUnitLimit: cu, loadedAccountsDataSizeLimit: 4 * 1024 * 1024 }, m),
+      m => setTransactionMessageConfig({ computeUnitLimit: cu, loadedAccountsDataSizeLimit: cu === CU_SWAP ? LOADED_SWAP : LOADED }, m),
       m => appendTransactionMessageInstructions(ixs, m),
     )
     const tx = await signTransactionMessageWithSigners(msg)

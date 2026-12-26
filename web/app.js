@@ -180,7 +180,7 @@ async function execute(m, btn) {
         createTransactionMessage({ version: 1 }),
         x => setTransactionMessageFeePayer(me, x),
         x => setTransactionMessageLifetimeUsingBlockhash(blockhash, x),
-        x => setTransactionMessageConfig({ computeUnitLimit: o.kind === KIND.swap ? 1_400_000 : 600_000, loadedAccountsDataSizeLimit: 4 * 1024 * 1024 }, x),
+        x => setTransactionMessageConfig({ computeUnitLimit: o.kind === KIND.swap ? 1_400_000 : 600_000, loadedAccountsDataSizeLimit: (o.kind === KIND.swap ? 64 : 4) * 1024 * 1024 }, x),
         x => appendTransactionMessageInstructions([...part.pre, ...p.pre, ix], x),
       ))
     }
