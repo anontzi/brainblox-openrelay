@@ -51,7 +51,7 @@ Accounts after the burn accounts (version 3 always passes the destination's toke
 What the program checks on a swap, besides the signed fields:
 
 - the swap program is the built-in one; the input and output accounts are the ones above;
-- no account in the route is another token account of the vault;
+- any other token account of the vault in the route (Jupiter passes some through as stops between hops, at most four) holds exactly the same afterwards, still belongs to the vault, with no delegate and no close authority;
 - for SOL, the amount goes from the vault into its wrapped SOL account first;
 - after the swap: at most the amount left the input, at least the minimum arrived in the output, and the vault's accounts still belong to it with no delegate and no close authority;
 - wrapped SOL accounts are closed again, back into the vault; their rent goes to whoever brings the order, who made them in the same transaction;

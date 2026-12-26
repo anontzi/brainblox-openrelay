@@ -2,6 +2,8 @@
 
 ## 2026-12-26
 
+- Program: a swap route may pass through the vault's other token accounts, as Jupiter's multi-hop routes do (they use the vault's USDC account as a stop between hops), as long as each comes out holding exactly the same, still the vault's, with no delegate or close authority; at most four. Before, any such account in the route was refused, so Jupiter's split routes failed on mainnet. The destination's own token account is no longer checked for a delegate: only the vault's are. The test swap program can now play a multi-hop route and one that takes from a stop.
+
 - Swaps may load up to 64 MiB of accounts (Solana's limit): a Jupiter route loads its exchanges' programs, which the 4 MB limit for other orders refused on mainnet. Relayer and open relay page.
 
 - Version 3 of the program, live on mainnet at the same address: a vault holds USDC as well as SOL, and swaps through Jupiter straight from the vault. New order kinds: send USDC (kind 3) and swap (kind 4), in 279-byte orders that add what leaves the vault, the token a swap buys and a fee in USDC (ORDER.md). A swap is signed with a minimum received; whoever executes it picks the route, and the program measures what left the vault and what arrived. Into the vault only SOL ⇄ USDC; SOL or USDC can buy any token straight to an address. A version 3 close also sends all the vault's USDC and closes its USDC account. One order takes at most 1 SOL or 100 USDC. Version 2 orders still run; existing vaults keep working.

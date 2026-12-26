@@ -557,9 +557,12 @@ struct Swap<'a> {
 
 /// The most accounts a swap route can pass to the swap program.
 const MAX_ROUTE: usize = 48;
+/// The most other token accounts of the vault a route may pass through (they must come out unchanged).
+const MAX_PASSING: usize = 4;
 
-/// A swap through the swap program (Jupiter on mainnet). The vault signs for its own input token account only;
-/// this program measures what left the vault and what arrived, so the route itself is not trusted.
+/// A swap through the swap program (Jupiter on mainnet). The vault signs for the swap; this program measures what left
+/// the vault and what arrived, and checks that any other vault token account the route passes through comes out
+/// unchanged, so the route itself is not trusted.
 /// Accounts: [token program, input account, output account, swap program, rent sysvar, (USDC mint, relayer's USDC account
 /// when the order pays a USDC fee), route accounts...].
 #[allow(clippy::too_many_arguments)]
@@ -606,15 +609,23 @@ fn swap(vault: &AccountInfo, destination: &AccountInfo, relayer: &AccountInfo, p
         token_account(output, tp, &m, destination.key())?;
         destination.key()
     };
-    // The route may not touch any other token account of the vault (its $BBLX, its USDC, its wrapped SOL).
+    // Other token accounts of the vault in the route (Jupiter passes some through as stops between hops): each is
+    // noted now and must hold exactly the same afterwards, with no delegate and no close authority.
+    let mut passing: [Option<(&AccountInfo, u64)>; MAX_PASSING] = [None; MAX_PASSING];
+    let mut n_passing = 0;
     for r in route {
         if r.key() == input.key() || r.key() == output.key() {
             continue;
         }
-        if (r.is_owned_by(&TOKEN_PROGRAM) || r.is_owned_by(&TOKEN_2022_PROGRAM)) && r.data_len() >= TOKEN_ACCOUNT_LEN {
-            if &r.try_borrow_data()?[32..64] == vault.key().as_ref() {
+        if (r.is_owned_by(&TOKEN_PROGRAM) || r.is_owned_by(&TOKEN_2022_PROGRAM)) && r.data_len() >= TOKEN_ACCOUNT_LEN && &r.try_borrow_data()?[32..64] == vault.key().as_ref() {
+            if passing[..n_passing].iter().any(|p| matches!(p, Some((a, _)) if a.key() == r.key())) {
+                continue;
+            }
+            if n_passing == MAX_PASSING {
                 return Err(Fail::BadSwap.into());
             }
+            passing[n_passing] = Some((r, token_amount(r)?));
+            n_passing += 1;
         }
     }
     let keep = Rent::get()?.minimum_balance(s.len);
@@ -657,7 +668,17 @@ fn swap(vault: &AccountInfo, destination: &AccountInfo, relayer: &AccountInfo, p
     }
     let got = out_after - out_before;
     untouched(input, vault.key())?;
-    untouched(output, out_owner)?;
+    if out_owner == vault.key() {
+        untouched(output, vault.key())?;
+    } else if &output.try_borrow_data()?[32..64] != out_owner.as_ref() {
+        return Err(Fail::BadSwap.into());
+    }
+    for (acc, amount) in passing[..n_passing].iter().flatten() {
+        untouched(acc, vault.key())?;
+        if token_amount(acc)? != *amount {
+            return Err(Fail::BadSwap.into());
+        }
+    }
 
     let wsol_rent = Rent::get()?.minimum_balance(TOKEN_ACCOUNT_LEN);
     if !s.input_usdc {

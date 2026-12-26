@@ -38,7 +38,7 @@ A swap order (version 3, kind 4) says what leaves the vault (SOL or USDC, and ho
 
 - the vault signs only for its own input account (its wrapped SOL account or its USDC account), and nothing more than the amount may leave it;
 - at least the signed minimum must arrive in the output account: the destination's own token account, or the vault's USDC or wrapped SOL account for a swap into the vault;
-- the route may not name any other token account of the vault, and the vault's accounts may not be left with a delegate or a close authority;
+- any other token account of the vault the route passes through (Jupiter uses them as stops between hops) must come out holding exactly the same, and the vault's accounts may not be left with a delegate or a close authority;
 - a route through any other program is refused.
 
 Into the vault only SOL ⇄ USDC; SOL or USDC can buy any token, sent straight to an address. A vault never holds other tokens, so nothing can be left behind when it closes. If the price moves below the minimum, the order does not run and nothing leaves the vault; it can run later while it has not expired. The bunker prices a swap with Jupiter first (dynamic slippage, at most 3%), then signs it offline, and gives it 10 minutes.

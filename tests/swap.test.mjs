@@ -236,12 +236,32 @@ test('a route that takes more than the amount from the vault is refused', async 
   assert.equal(tokens(v.usdcAcc), 50n * UNIT)
 })
 
-test('a route that names another token account of the vault (its $BBLX) is refused before the swap runs', async () => {
+test('a route that takes from another token account of the vault (its $BBLX) is refused, and nothing moves', async () => {
   const v = await vaultWith({ usdc: 0n })
   const o = order(v, { kind: KIND.swap, input: INPUT.sol, outMint: USDC, destination: v.vault, amount: SOL / 10n, minOut: UNIT })
   const r = await run(v, o, { mode: 2, routeExtra: [{ address: v.bblxAcc, role: AccountRole.WRITABLE }] })
-  assert.equal(r.code, ERR.BadSwap)
+  assert.ok(!r.ok)
   assert.equal(tokens(v.bblxAcc), 690n * UNIT)
+})
+
+test('a route may pass through another vault token account (like Jupiter\'s hops) when it comes out unchanged', async () => {
+  const v = await vaultWith({ usdc: 7n * UNIT })
+  const dest = (await generateKeyPairSigner()).address
+  const o = order(v, { kind: KIND.swap, input: INPUT.sol, outMint: USDC, destination: dest, amount: SOL / 20n, minOut: 4n * UNIT })
+  const r = await run(v, o, { mode: 3, routeExtra: [{ address: v.usdcAcc, role: AccountRole.WRITABLE }] })
+  assert.ok(r.ok, r.logs)
+  assert.equal(tokens(await tokenAccountFor(dest, USDC, TOKEN_PROGRAM)), 5n * UNIT)
+  assert.equal(tokens(v.usdcAcc), 7n * UNIT)
+})
+
+test('a route that leaves less in a vault token account it passes through is refused', async () => {
+  const v = await vaultWith({ usdc: 7n * UNIT })
+  const dest = (await generateKeyPairSigner()).address
+  const o = order(v, { kind: KIND.swap, input: INPUT.sol, outMint: USDC, destination: dest, amount: SOL / 20n, minOut: 4n * UNIT })
+  // the destination is also paid out of the vault's own USDC the route passes through
+  const r = await run(v, o, { mode: 4, out: 5n * UNIT, routeExtra: [{ address: v.usdcAcc, role: AccountRole.WRITABLE }] })
+  assert.ok(!r.ok)
+  assert.equal(tokens(v.usdcAcc), 7n * UNIT)
 })
 
 test('a route that leaves a delegate on the vault\'s account is refused', async () => {

@@ -7,6 +7,9 @@
 //! mode 0: move in_amount from source to pool_in (signed by the user), then out_amount from pool_out to destination.
 //! mode 1: like 0, and also approve the pool authority as a delegate on the user's source account.
 //! mode 2: like 0, and also move in_amount from the first extra account to pool_in (signed by the user).
+//! mode 3: like Jupiter's multi-hop routes: out_amount goes from pool_out to the first extra account (a stop on the
+//!         way, owned by the user), then from there to the destination (signed by the user).
+//! mode 4: like 0, and also out_amount from the first extra account to the destination (signed by the user).
 #![no_std]
 
 use pinocchio::{
@@ -41,6 +44,12 @@ fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
     let seeds = [Seed::from(b"pool"), Seed::from(&b)];
     let signer = [Signer::from(&seeds)];
     transfer(token_program, source, pool_in, user, in_amount, &[])?;
+    if mode == 3 {
+        let stop = extra.first().ok_or(ProgramError::NotEnoughAccountKeys)?;
+        transfer(token_program, pool_out, stop, pool, out_amount, &signer)?;
+        transfer(token_program, stop, destination, user, out_amount, &[])?;
+        return Ok(());
+    }
     transfer(token_program, pool_out, destination, pool, out_amount, &signer)?;
     if mode == 1 {
         let mut d = [0u8; 9];
@@ -48,6 +57,10 @@ fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
         d[1..9].copy_from_slice(&in_amount.to_le_bytes());
         let metas = [AccountMeta::writable(source.key()), AccountMeta::readonly(pool.key()), AccountMeta::readonly_signer(user.key())];
         invoke_signed(&Instruction { program_id: token_program.key(), data: &d, accounts: &metas }, &[source, pool, user], &[])?;
+    }
+    if mode == 4 {
+        let other = extra.first().ok_or(ProgramError::NotEnoughAccountKeys)?;
+        transfer(token_program, other, destination, user, out_amount, &[])?;
     }
     if mode == 2 {
         let other = extra.first().ok_or(ProgramError::NotEnoughAccountKeys)?;
