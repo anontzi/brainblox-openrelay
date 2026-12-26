@@ -221,8 +221,8 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint, swaps }) {
       if (o.kind === KIND.swap) {
         const where = await v3Part({ order: o, payer: relayer, route: { accounts: [], data: new Uint8Array(1) }, outTokenProgram: tp })
         route = await routeFor(o, where, maxAccounts)
-        // Some swap programs (Pump's) charge the buyer for a small account on its first buy, which a vault cannot pay: the relayer makes it first.
-        buyer = await buyerAccountIxs({ route, buyer: o.vault, payer: relayer.address, exists: async a => !!(await accountData(a)) })
+        // Accounts the route needs from the vault that it cannot make itself (its own account for the token bought, Pump's volume account): the relayer makes them first.
+        buyer = await buyerAccountIxs({ route, buyer: o.vault, payer: relayer, outMint: swapMints(o).outMint, outTokenProgram: tp, exists: async a => !!(await accountData(a)) })
       }
       const p = await v3Part({ order: o, payer: relayer, vaultUsdc, route, outTokenProgram: tp })
       return [...buyer, ...part.pre, ...p.pre, executeIx({ program, relayer, vault: o.vault, destination: o.destination, order, signature, token: part.token, extra: p.extra, routeData: p.routeData })]

@@ -357,3 +357,19 @@ test('a route through Pump gets the buyer volume account made first, paid by the
   assert.equal((await buyerAccountIxs({ route, buyer: vault, payer, exists: async () => true })).length, 0)
   assert.equal((await buyerAccountIxs({ route: { accounts: [], data: new Uint8Array(1) }, buyer: vault, payer, exists: async () => false })).length, 0)
 })
+
+test("a route that wants the vault's own account for the token bought gets it made first, empty", async () => {
+  const { buyerAccountIxs } = await import('../sdk/route.mjs')
+  const { tokenAccountFor, TOKEN_PROGRAM } = await import('../sdk/order.mjs')
+  const { address, AccountRole } = await import('@solana/kit')
+  const vault = address('AZGztjvNdG2PdAy1EZETeAE72oSCVtwdDvt2DqyoJfXD'), payer = address('RDAshmZRUEugFhRBygPwg6EsmAVHK6MdFiaMg4YSQqD')
+  const ray = address('4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R')
+  const own = await tokenAccountFor(vault, ray, TOKEN_PROGRAM)
+  assert.equal(own, 'Ak2XjVbaTwLTJGHuZgBJHSm9z45MK8NhHG63153yxydB') // the account mainnet's Jupiter route for RAY asked for
+  const route = { accounts: [{ address: own, role: AccountRole.WRITABLE }], data: new Uint8Array(1) }
+  const ixs = await buyerAccountIxs({ route, buyer: vault, payer, outMint: ray, outTokenProgram: TOKEN_PROGRAM, exists: async () => false })
+  assert.equal(ixs.length, 1)
+  assert.deepEqual([...ixs[0].data], [1]) // create idempotent
+  assert.equal(ixs[0].accounts[1].address, own); assert.equal(ixs[0].accounts[2].address, vault)
+  assert.equal((await buyerAccountIxs({ route, buyer: vault, payer, outMint: ray, exists: async () => true })).length, 0)
+})

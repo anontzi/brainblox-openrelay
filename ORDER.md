@@ -90,7 +90,7 @@ A relayer can choose not to send an order. Anyone else can send the same signed 
 
 A relayer cannot change any field, use the order twice, use it on another vault, or sign its own orders for your vault: the program only accepts the key locked in the vault when it was made.
 
-For a swap, the relayer builds the route and may add instructions before the order, such as making the per-buyer account an exchange needs on a vault's first buy there (Pump's volume account). Those run with the relayer's own SOL; nothing in them can sign for the vault, and the program still checks what left the vault and what arrived.
+For a swap, the relayer builds the route and may add instructions before the order, such as making the accounts a route needs from the vault that it cannot make itself (its own empty token account for the token bought, Pump's per-buyer volume account). Those run with the relayer's own SOL; nothing in them can sign for the vault, and the program still checks what left the vault and what arrived.
 
 ## Sending to a new address
 

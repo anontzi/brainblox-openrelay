@@ -172,8 +172,8 @@ async function execute(m, btn) {
           if (out < o.minOut) throw new Error('the devnet test rate gives less than the order asks')
           route = (await testRoute({ order: o, input: where.input, output: where.output, out })).route
         }
-        // Some swap programs (Pump's) charge the buyer for a small account on its first buy, which a vault cannot pay: you make it first.
-        buyer = await buyerAccountIxs({ route, buyer: address(o.vault), payer: me, exists: async a => !!(await rpc().getAccountInfo(address(a), { encoding: 'base64' }).send()).value })
+        // Accounts the route needs from the vault that it cannot make itself (its own account for the token bought, Pump's volume account): you make them first.
+        buyer = await buyerAccountIxs({ route, buyer: address(o.vault), payer: me, outMint: swapMints(o).outMint, outTokenProgram: outTp, exists: async a => !!(await rpc().getAccountInfo(address(a), { encoding: 'base64' }).send()).value })
       }
       const p = await v3Part({ order: o, payer, vaultUsdc: usdcHeld, route, outTokenProgram: outTp })
       const ix = executeIx({ program: address(c.program), relayer: payer, vault: address(o.vault), destination: address(o.destination), order: m.order, signature: m.signature, token: part.token, extra: p.extra, routeData: p.routeData })
