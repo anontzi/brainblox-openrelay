@@ -28,6 +28,7 @@
 // YARD_WATCH=0 turns this off; YARD_URL sets the Edgenet RPC.
 import http from 'node:http'
 import { readFileSync } from 'node:fs'
+import { makeStats } from './stats.mjs'
 import {
   createSolanaRpc, createKeyPairSignerFromBytes, address, pipe, createTransactionMessage, setTransactionMessageFeePayerSigner,
   setTransactionMessageLifetimeUsingBlockhash, setTransactionMessageConfig, appendTransactionMessageInstructions,
@@ -60,10 +61,10 @@ function configFor(name) {
   const keyJson = pick('RELAYER_KEY_JSON') || (pick('RELAYER_KEY') && readFileSync(pick('RELAYER_KEY'), 'utf8'))
   if (!rpcUrl && !programId && !keyJson) return null
   if (!rpcUrl || !programId || !keyJson) { console.error(`${name}: set ${P}RPC_URL, ${P}PROGRAM_ID and ${P}RELAYER_KEY(_JSON)`); process.exit(1) }
-  return { name, rpcUrl, programId, keyJson, burnMint: pick('BURN_MINT') || null, swaps: pick('SWAPS') === '1' }
+  return { name, rpcUrl, programId, keyJson, burnMint: pick('BURN_MINT') || null, swaps: pick('SWAPS') === '1', statsWallet: pick('STATS_WALLET') || null }
 }
 
-async function makeNet({ name, rpcUrl, programId, keyJson, burnMint, swaps }) {
+async function makeNet({ name, rpcUrl, programId, keyJson, burnMint, swaps, statsWallet }) {
   const { usdc } = TOKENS[name]
   const rpc = createSolanaRpc(rpcUrl)
   const program = address(programId)
@@ -261,7 +262,9 @@ async function makeNet({ name, rpcUrl, programId, keyJson, burnMint, swaps }) {
     if (!r.ok || j.outAmount == null) throw new Refused(j.error || j.message || 'Jupiter has no route for this right now.')
     return j   // Jupiter's own answer (outAmount, slippageBps, swapInstruction); the page or executor checks it
   }
-  return { name, network, program, relayer, vaultInfo, makeVault, relay, serial, health, rpcPass, quote }
+  // Burn and buyback totals for pages (see stats.mjs); only when the network burns a token.
+  const stats = burnMint && env.STATS !== '0' ? makeStats({ name, rpcUrl, program, mint: burnMint, wallet: statsWallet, every: Number(env.STATS_EVERY || 300), file: env.STATS_FILE || null }) : null
+  return { name, network, program, relayer, vaultInfo, makeVault, relay, serial, health, rpcPass, quote, stats }
 }
 
 const PAGE_RPC_METHODS = new Set(['getAccountInfo', 'getMultipleAccounts', 'getBalance', 'getTokenSupply', 'getTokenAccountsByOwner',
@@ -286,6 +289,7 @@ const server = http.createServer(async (req, res) => {
     const net = nets[name]
     if (!net) return reply(503, { error: `${name} is not set up on this relayer yet` })
     if (req.method === 'GET' && path === '/health') return reply(200, net.health())
+    if (req.method === 'GET' && path === '/stats') return net.stats ? reply(200, net.stats()) : reply(404, { error: 'no stats on this network' })
     if (req.method === 'GET' && path === '/quote') return reply(200, await net.quote(url.searchParams))
     if (req.method === 'GET' && path.startsWith('/vault/')) return reply(200, await net.vaultInfo(b64(decodeURIComponent(path.slice(7)))))
     if (req.method !== 'POST') return reply(404, { error: 'not found' })

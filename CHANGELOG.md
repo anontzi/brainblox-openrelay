@@ -2,6 +2,7 @@
 
 ## 2026-12-27
 
+- Relayer: `GET /<network>/stats` serves burn totals for pages, so a page asks once instead of reading every transaction itself (which ran into the RPC's rate limit). Every 5 minutes (`STATS_EVERY`) it reads only the new transactions of the program, adds up the token its orders burned and, with `STATS_WALLET`, one wallet's burns and buys of it; it reads v1 transactions, waits and asks again when the RPC says "rate limit", and picks up where it stopped. `relayer/stats.mjs`.
 - Open relay page: the live page ignores `?program=`, `?rpc=` and `?yard=` in its address; they only work on your own machine (localhost or a file). A shared link could otherwise point the Execute button at another program, and the wallet that executes would sign for it.
 - Vault v1 is final: the upgrade authority of the mainnet program `3Uf6QVa2…` was revoked ([transaction](https://solscan.io/tx/5KesMnJJwJv5CbUb6wSENCy1ZKR4gCn3E9Qc5Z4trvU7qGyTJ65qtqCuFRkkXU9pe8CV4VoqPPnaM18dSRd4af6u)), so nobody, the team included, can change it. Before that it ran four Jupiter swaps and a close on mainnet through a relayer run on its own machine with a new wallet, and passed the full test suite. README, SECURITY and DEPLOY say so; new features will ship as new programs, and vaults on v1 keep running.
 

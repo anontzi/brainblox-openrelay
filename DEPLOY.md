@@ -44,7 +44,7 @@ RPC_URL=https://api.devnet.solana.com PROGRAM_ID=<program id> NETWORK=devnet REL
 
 Once the program is on mainnet, the same relayer can serve both networks: keep the devnet settings and add `MAINNET_RPC_URL`, `MAINNET_PROGRAM_ID` and `MAINNET_RELAYER_KEY_JSON` (a separate key with a little SOL). Then `/devnet/...` and `/mainnet/...` each reach their own network.
 
-If your app's orders burn a token, also set `MAINNET_BURN_MINT` to that token's mint: the relayer then makes each new vault's token account for it when it makes the vault (it pays that account's rent, about 0.002 SOL) and shows the vault's balance of it at `/mainnet/vault/<public key>`.
+If your app's orders burn a token, also set `MAINNET_BURN_MINT` to that token's mint: the relayer then makes each new vault's token account for it when it makes the vault (it pays that account's rent, about 0.002 SOL) and shows the vault's balance of it at `/mainnet/vault/<public key>`. It also serves burn totals at `/mainnet/stats`, read every 5 minutes; set `MAINNET_STATS_WALLET` to count a buyback wallet's burns and buys too.
 
 ### The open relay page
 
