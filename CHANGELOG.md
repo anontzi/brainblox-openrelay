@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-27
+
+- Vault v1 is final: the upgrade authority of the mainnet program `3Uf6QVa2…` was revoked ([transaction](https://solscan.io/tx/5KesMnJJwJv5CbUb6wSENCy1ZKR4gCn3E9Qc5Z4trvU7qGyTJ65qtqCuFRkkXU9pe8CV4VoqPPnaM18dSRd4af6u)), so nobody, the team included, can change it. Before that it ran four Jupiter swaps and a close on mainnet through a relayer run on its own machine with a new wallet, and passed the full test suite. README, SECURITY and DEPLOY say so; new features will ship as new programs, and vaults on v1 keep running.
+
 ## 2026-12-26 (mainnet open)
 
 - Open relay page: which wallets can execute orders (Backpack, Jupiter Wallet; not Phantom yet) and the relayer guide now sit in a box right under the wallet buttons, instead of in the opening paragraph.

@@ -2,6 +2,11 @@
 
 This program has **not been audited.** It is written to go to Solana mainnet without an audit, so treat any vault as experimental: **keep at most 1 SOL (and 100 USDC) in a vault**, and only what you can afford to lose. The per-order limit does not stop anyone from sending more SOL to a vault, and a bug could get around it, so the advice matters on its own. For now the program also lets one order take at most 1 SOL or 100 USDC.
 
+## Vault v1 is final
+
+The mainnet program `3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743` can no longer be upgraded: its upgrade authority was revoked on 27 December 2026 ([transaction](https://solscan.io/tx/5KesMnJJwJv5CbUb6wSENCy1ZKR4gCn3E9Qc5Z4trvU7qGyTJ65qtqCuFRkkXU9pe8CV4VoqPPnaM18dSRd4af6u)). Nobody, the team included, can change its code, and it has no admin key that could move a vault. The flip side is that a bug can not be patched in place either: a fix would ship as a new program, and owners would move by closing their v1 vault (everything, the rent included, goes back to them) and opening one on the new program.
+
+
 What the tests cover is in `tests/openrelay.test.mjs`: changed amount, destination or fee, a destination account that is not the one signed, replays, expired orders, orders for another vault, program or network, signatures from another key, an unknown order kind, taking more than the vault holds or its rent, replacing a vault's key, SOL sent before the vault existed, closing a vault, the 1 SOL limit per order and per close, a close order with an amount, turning a send into a close, and old orders after a vault is closed and opened again.
 
 `tests/burn.test.mjs` covers version 2 orders that burn a token or pay a platform fee: a relayer that leaves the token accounts out, lowers or removes the burn, passes another mint, token account or token program, redirects, drops or changes the platform fee, or closes into someone else's token account; a vault holding fewer tokens than the burn; and closes with and without tokens left, with Token and Token-2022. `tests/upgrade.test.mjs` runs version 1 orders against the first program's build and checks that neither version runs on the other program.

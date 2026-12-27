@@ -94,3 +94,5 @@ The deploy writes the new build to a buffer first, which holds about 2.2 SOL of 
 ## 5. Upgrade authority
 
 The deployer stays the upgrade authority until you change it. Moving it to a multisig, or making the program immutable once it is settled, means no single key can change the program later.
+
+The mainnet program `3Uf6QVa2…` (Vault v1) is final: after it ran send, swap and close orders on mainnet and passed the full test suite, its upgrade authority was removed with `solana program set-upgrade-authority <program id> --final` ([transaction](https://solscan.io/tx/5KesMnJJwJv5CbUb6wSENCy1ZKR4gCn3E9Qc5Z4trvU7qGyTJ65qtqCuFRkkXU9pe8CV4VoqPPnaM18dSRd4af6u)). A next version is a new deploy with a new program keypair, so a new program ID and new vault addresses; vaults on v1 keep working, and an owner moves by closing the v1 vault and opening one on the new program.

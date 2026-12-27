@@ -2,7 +2,7 @@
 
 Post-quantum vaults on Solana. You sign orders offline with an ML-DSA-44 key, any relayer brings them on chain, and the Brainblox program checks the signature before anything moves. A vault holds SOL and USDC, and swaps through Jupiter straight from the vault.
 
-**Live on Solana mainnet:** program [`3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743) (version 3: SOL, USDC and swaps), a verified build of this repo ([verification](https://verify.osec.io/status/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743)), with its IDL and security.txt published on chain. The upgrade authority is the team's deployer wallet.
+**Live on Solana mainnet:** program [`3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743) (version 3: SOL, USDC and swaps), a verified build of this repo ([verification](https://verify.osec.io/status/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743)), with its IDL and security.txt published on chain. **Vault v1 is final:** its upgrade authority was revoked on 27 December 2026 ([transaction](https://solscan.io/tx/5KesMnJJwJv5CbUb6wSENCy1ZKR4gCn3E9Qc5Z4trvU7qGyTJ65qtqCuFRkkXU9pe8CV4VoqPPnaM18dSRd4af6u)), so nobody, the team included, can change this program. New features ship as new programs; vaults on v1 keep running as they are.
 
 **Not audited yet.** One order moves at most 1 SOL or 100 USDC, and a vault should hold only what you can afford to lose. See [SECURITY.md](SECURITY.md).
 
@@ -78,7 +78,7 @@ A route can need accounts from the buyer that a vault cannot make itself: Jupite
 | Vault in the Brainblox bunker (brainblox.world/bunker) | live on mainnet and devnet |
 | Vault terminal inside the game | later |
 | Version 3: USDC in the vault, send USDC, swaps through Jupiter with "minimum received", a close that empties USDC | done; tested in LiteSVM, with the relayer on a local validator, and in the bunker in a browser |
-| Mainnet (version 3) | live: [`3Uf6QVa2…`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743), verified build from this repo, IDL and security.txt published |
+| Mainnet (version 3), Vault v1 | live and final: [`3Uf6QVa2…`](https://solscan.io/account/3Uf6QVa2hbpDzVLyTTcvVvw7HiXgga1PGhz1owVCa743), verified build from this repo, IDL and security.txt published, upgrade authority revoked ([transaction](https://solscan.io/tx/5KesMnJJwJv5CbUb6wSENCy1ZKR4gCn3E9Qc5Z4trvU7qGyTJ65qtqCuFRkkXU9pe8CV4VoqPPnaM18dSRd4af6u)) |
 | Other tokens kept in a vault | later |
 
 ## Build your own app
