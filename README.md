@@ -117,6 +117,19 @@ node tests/relayer-swap-e2e.mjs   # version 3: USDC and swaps through the relaye
 npm run build:web && npm run e2e:page   # the open relay page in a browser (needs Playwright)
 ```
 
+## Leaving Vault v1
+
+Vault v1 is being retired: the web app is moving to Vault v3, and after that v1 has no web page. The program is final, so your vault keeps working, and you can take everything out from the terminal:
+
+```sh
+git clone https://github.com/anontzi/brainblox-openrelay.git
+cd brainblox-openrelay
+npm install
+node tools/exit-v1.mjs
+```
+
+It asks for your 24 words (hidden, they never leave your computer) and the Solana address that gets the funds, shows what will happen, and sends nothing until you type `YES`. SOL (the rent deposit included), USDC and $BBLX go to that address. Each order pays the relayer 0.001 SOL plus 0.1% of the SOL it moves and burns 69 $BBLX; a vault over about 1 SOL takes several orders. With fewer than 69 $BBLX in the vault none is burned and it stays behind (the script warns you first). Other tokens sent to the vault address are not moved. To use your own relayer, add `--relayer http://localhost:8787/mainnet`.
+
 ## The open relay yard
 
 A signed order is posted as a memo on Solana Edgenet: `brainblox openrelay | ` followed by base64 of the order and its signature, in a native ML-DSA transaction (SIMD-0759) signed with the player's own key, listing the yard account `sha256("brainblox open relay yard v1")`. A post is about 7.4 KB, under Edgenet's 8,192-byte limit, and uses about 1.2 million compute units (the memo program checks every byte), so it asks for the full 1.4 million. `sdk/yard.mjs` posts and reads it.

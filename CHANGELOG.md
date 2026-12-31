@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31
+
+- `tools/exit-v1.mjs`: take everything out of a Vault v1 from the terminal with your 24 words. Vault v1 is being retired as the web app moves to Vault v3; the program itself is final and keeps running.
+
 ## 2026-12-27
 
 - Relayer: `GET /<network>/stats` serves burn totals for pages, so a page asks once instead of reading every transaction itself (which ran into the RPC's rate limit). Every 5 minutes (`STATS_EVERY`) it reads only the new transactions of the program, adds up the token its orders burned and, with `STATS_WALLET`, one wallet's burns and buys of it; it reads v1 transactions, waits and asks again when the RPC says "rate limit", and picks up where it stopped. `relayer/stats.mjs`.
