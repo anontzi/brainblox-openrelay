@@ -23,6 +23,8 @@
 //   POST /<net>/vault  {publicKey}            make the vault once its address holds enough SOL for its rent (base64)
 //   POST /<net>/order  {order, signature}     check, simulate and send a signed order (base64)
 //   GET  /health                  every network this relayer serves
+// V3_URL (optional): the address of a BloxVault Gate (v3) relayer. Requests under /v3/ are passed on to it, so one public
+// address serves both. This relayer only forwards them: it signs nothing for v3 and holds no v3 key.
 // Yard: it also watches the open yard on Edgenet (one yard for both networks; every order carries its network).
 // An order nobody has executed within WAIT seconds (default 120) is executed on its own network by this relayer.
 // YARD_WATCH=0 turns this off; YARD_URL sets the Edgenet RPC.
@@ -274,6 +276,23 @@ for (const name of ['devnet', 'mainnet']) { const c = configFor(name); if (c) ne
 if (!Object.keys(nets).length) { console.error('set RPC_URL, PROGRAM_ID, NETWORK and RELAYER_KEY(_JSON), or the DEVNET_/MAINNET_ versions'); process.exit(1) }
 const fallback = nets.mainnet ? 'mainnet' : Object.keys(nets)[0]   // a path without /mainnet or /devnet means mainnet
 
+const V3_URL = (env.V3_URL || '').replace(/\/+$/, '')
+// Passes /v3/... to the v3 relayer and hands its answer back unchanged. A v3 order waits for its confirmation (up to
+// about a minute), so the time limit is generous.
+async function passV3(req, res, raw) {
+  const r = await fetch(V3_URL + req.url.slice(3), {
+    method: req.method, body: req.method === 'POST' ? raw : undefined,
+    headers: req.method === 'POST' ? { 'content-type': 'application/json' } : {}, signal: AbortSignal.timeout(120_000),
+  })
+  res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/json', 'access-control-allow-origin': '*' })
+  res.end(Buffer.from(await r.arrayBuffer()))
+}
+const readBody = async req => {
+  let raw = ''
+  for await (const c of req) { raw += c; if (raw.length > 16_384) throw new Refused('request too large') }
+  return raw
+}
+
 const server = http.createServer(async (req, res) => {
   const reply = (code, body) => {
     res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': req.headers['access-control-request-headers'] || 'content-type', 'access-control-max-age': '600' })
@@ -283,6 +302,10 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x')
     if (req.method === 'GET' && url.pathname === '/health') return reply(200, { ...nets[fallback].health(), networks: Object.fromEntries(Object.values(nets).map(n => [n.name, n.health()])) })
+    if (V3_URL && req.url.startsWith('/v3/')) {
+      const raw = req.method === 'POST' ? await readBody(req) : ''
+      try { return await passV3(req, res, raw) } catch (e) { console.error('v3 relayer:', e.message); return reply(502, { error: 'the v3 relayer is not reachable right now' }) }
+    }
     // /mainnet/... or /devnet/... picks the network; a path without one means mainnet (or the only network set up).
     const m = url.pathname.match(/^\/(devnet|mainnet)(\/.*)$/)
     const name = m ? m[1] : fallback, path = m ? m[2] : url.pathname
@@ -293,8 +316,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/quote') return reply(200, await net.quote(url.searchParams))
     if (req.method === 'GET' && path.startsWith('/vault/')) return reply(200, await net.vaultInfo(b64(decodeURIComponent(path.slice(7)))))
     if (req.method !== 'POST') return reply(404, { error: 'not found' })
-    let raw = ''
-    for await (const c of req) { raw += c; if (raw.length > 16_384) throw new Refused('request too large') }
+    const raw = await readBody(req)
     const body = JSON.parse(raw || '{}')
     if (path === '/vault') return reply(200, await net.serial(() => net.makeVault(b64(body.publicKey))))
     if (path === '/rpc') return reply(200, await net.rpcPass(body))

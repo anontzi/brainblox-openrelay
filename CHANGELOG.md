@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01
+
+- Relayer: optional `V3_URL` passes requests under `/v3/` on to a BloxVault Gate (Vault v3) relayer, so one public address serves both. Vault v1 paths are unchanged
+
 ## 2026-12-31
 
 - `tools/exit-v1.mjs`: take everything out of a Vault v1 from the terminal with your 24 words. Vault v1 is being retired as the web app moves to Vault v3; the program itself is final and keeps running.

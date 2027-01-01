@@ -154,6 +154,8 @@ The relayer also watches the open relay yard on Edgenet: an order nobody has exe
 
 It answers `GET /<network>/health`, `GET /<network>/vault/<public key>`, `POST /<network>/vault` and `POST /<network>/order`, plus two helpers for pages: `POST /<network>/rpc` (a JSON-RPC pass-through for reads and your own signed transaction only, since the public mainnet RPC refuses browsers) and `GET /mainnet/quote` (Jupiter's build answer) and `GET /<network>/stats` (burn totals, above), where `<network>` is `mainnet` or `devnet`; without it a path means mainnet, or the only network set up, and `GET /health` lists every network (see the top of `relayer/relayer.mjs`). The yard watcher reads each order's signed network byte and executes it on that network. It makes a vault only once its address already holds the rent, so a relayer only ever pays transaction fees, and every order pays the relayer the fee written in it.
 
+One public address can also serve a [BloxVault Gate](https://github.com/anontzi/bloxvault-gate) (Vault v3) relayer: run it separately and set `V3_URL` to its address. Requests under `/v3/` (`/v3/health`, `/v3/rpc`, `/v3/quote`, `/v3/tx`) are passed on to it unchanged; this relayer signs nothing for them and holds no v3 key.
+
 ## Licence
 
 Apache-2.0
